@@ -1215,6 +1215,12 @@
             </button>
             <ul class="dropdown-menu dropdown-menu-end csv-dropdown-menu" aria-labelledby="dropdownCsvExport">
               <li>
+                <button type="button" class="dropdown-item py-2 fw-semibold" data-bs-toggle="modal" data-bs-target="#customCsvModal">
+                  <i class="bi bi-sliders text-primary me-2"></i> Exportação personalizada (CSV)
+                </button>
+              </li>
+              <li><hr class="dropdown-divider"></li>
+              <li>
                 <button class="dropdown-item py-2 fw-semibold" id="btnExportFullCsv">
                   <i class="bi bi-file-earmark-spreadsheet text-success me-2 fs-5"></i>
                   <div>
@@ -1522,6 +1528,29 @@
     </div>
   </div>
 
+  <div class="modal fade" id="customCsvModal" tabindex="-1" aria-labelledby="customCsvTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="customCsvTitle">Exportação personalizada (CSV)</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body">
+          <p>Selecione as colunas do CSV. A exportação inclui todos os participantes que correspondem aos filtros ativos.</p>
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="selectAllCsvColumns">Selecionar tudo</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="clearCsvColumns">Limpar seleção</button>
+          </div>
+          <div id="customCsvColumns"></div>
+        </div>
+        <div class="modal-footer">
+          <span class="small text-muted me-auto" id="customCsvStatus" role="status"></span>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-success" id="btnDownloadCustomCsv" disabled>Baixar CSV</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
 {% endif %}
 
@@ -2780,6 +2809,141 @@
     });
   }
 
+  function cleanCsvField(value) {
+    const text = (value ?? '').toString();
+    const safeText = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+    return `"${safeText.replace(/"/g, '""')}"`;
+  }
+
+  function setupCustomCsvExport() {
+    const modal = document.getElementById('customCsvModal');
+    if (!modal) return;
+
+    const activityValues = (participant, key) => apresentacoesDoParticipante(participant)
+      .map(activity => activity[key]).filter(Boolean).join('; ');
+    const educationValues = key => participant => (participant.formacoes_detalhadas || [])
+      .map(item => item[key] ?? '').join(' | ');
+    const yesNo = value => value == null ? '' : value ? 'Sim' : 'Não';
+    const groups = [
+      ['Dados do participante', [
+        ['Nome completo', 'nome'],
+        ['Nome social', 'nome_social'],
+        ['E-mail', 'email'],
+        ['CPF', p => formatCpfCsv(p.cpf)],
+        ['Data de nascimento', 'data_nascimento'],
+        ['Telefone', 'telefone'],
+        ['Gênero', 'genero'],
+        ['Cor/raça', 'cor'],
+        ['Estado civil', 'estado_civil'],
+        ['Representante Undime/Consed', 'representante_undime_consed'],
+      ]],
+      ['Endereço e vínculo na EJA', [
+        ['CEP', 'cep'],
+        ['Logradouro', 'logradouro'],
+        ['Número', 'numero'],
+        ['Complemento', 'complemento'],
+        ['Bairro', 'bairro'],
+        ['Município de residência', 'municipio_residencia'],
+        ['UF de residência', 'uf_residencia'],
+        ['Município do vínculo', 'municipio'],
+        ['UF do vínculo', 'sigla_uf'],
+        ['Estado do vínculo', 'estado'],
+        ['Escola', 'escola'],
+        ['Função na EJA', 'funcao'],
+        ['Tempo de atuação', 'tempo'],
+      ]],
+      ['Formação acadêmica', [
+        ['Escolaridade', 'escolaridade'],
+        ['Nível', educationValues('nivel')],
+        ['Curso', educationValues('curso')],
+        ['Instituição', educationValues('instituicao')],
+        ['Situação da formação', educationValues('situacao')],
+        ['Modalidade da formação', educationValues('modalidade')],
+        ['Ano de início', educationValues('ano_inicio')],
+        ['Ano de conclusão', educationValues('ano_conclusao')],
+      ]],
+      ['Formulário de inscrição e dados da atividade', [
+        ['Atividade(s)', p => activityValues(p, 'titulo')],
+        ['Modalidade de participação', p => activityValues(p, 'modalidade_label')],
+        ['Programações/salas selecionadas', p => (p.programacoes || []).map(item => item.label).join('; ')],
+        ['Refeições selecionadas', p => ((selectedActivityId ? p.refeicoes_inscrito_atual : p.refeicoes) || []).join('; ')],
+        ['Apresentação de trabalho', textoApresentacao],
+        ['Data de inscrição', p => selectedActivityId ? p.data_inscricao_atual : activityValues(p, 'data_inscricao')],
+        ['Última alteração da inscrição', p => activityValues(p, 'data_alteracao')],
+      ]],
+      ['Presença, credenciamento e representação', [
+        ['Presença no evento', 'status_presenca'],
+        ['Recebeu material', 'recebeu_material'],
+        ['Data do credenciamento', 'credenciado_em'],
+        ['Método do credenciamento', 'credenciado_metodo'],
+        ['Representação Undime confirmada', p => yesNo(p.undime_confirmada)],
+        ['Responsável pela decisão Undime', 'undime_confirmado_por'],
+        ['Data da decisão Undime', 'undime_confirmado_em'],
+      ]],
+    ];
+
+    const container = document.getElementById('customCsvColumns');
+    const downloadButton = document.getElementById('btnDownloadCustomCsv');
+    const status = document.getElementById('customCsvStatus');
+    const columns = [];
+    groups.forEach(([title, fields]) => {
+      const group = document.createElement('fieldset');
+      group.className = 'mb-3';
+      const legend = document.createElement('legend');
+      legend.className = 'fs-6 fw-bold';
+      legend.textContent = title;
+      const options = document.createElement('div');
+      options.className = 'row row-cols-1 row-cols-sm-2 g-1';
+      fields.forEach(([heading, value]) => {
+        const option = document.createElement('div');
+        option.className = 'col';
+        const label = document.createElement('label');
+        label.className = 'form-check d-block mb-0';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.className = 'form-check-input';
+        label.append(input, heading);
+        option.append(label);
+        options.append(option);
+        columns.push({ heading, value, input });
+      });
+      group.append(legend, options);
+      container.append(group);
+    });
+
+    function updateSelection() {
+      const count = columns.filter(column => column.input.checked).length;
+      downloadButton.disabled = count === 0 || currentFilteredParticipants.length === 0;
+      status.textContent = currentFilteredParticipants.length === 0
+        ? 'Nenhum participante com os filtros ativos.'
+        : count === 0 ? 'Selecione pelo menos uma coluna.' : count + ' coluna(s) selecionada(s)';
+    }
+
+    function setSelection(checked) {
+      columns.forEach(column => { column.input.checked = checked; });
+      updateSelection();
+    }
+
+    modal.addEventListener('show.bs.modal', updateSelection);
+    container.addEventListener('change', updateSelection);
+    document.getElementById('selectAllCsvColumns').addEventListener('click', () => setSelection(true));
+    document.getElementById('clearCsvColumns').addEventListener('click', () => setSelection(false));
+    downloadButton.addEventListener('click', () => {
+      const selected = columns.filter(column => column.input.checked);
+      if (!selected.length || !currentFilteredParticipants.length) return;
+
+      const rows = [selected.map(column => cleanCsvField(column.heading)).join(';')];
+      currentFilteredParticipants.forEach(participant => {
+        rows.push(selected.map(({ value }) => cleanCsvField(
+          typeof value === 'function' ? value(participant) : participant[value]
+        )).join(';'));
+      });
+      const date = new Date().toISOString().slice(0, 10);
+      const activity = selectedActivityId ? '_atividade_' + selectedActivityId : '';
+      downloadCSV('\uFEFF' + rows.join('\r\n') + '\r\n', 'participantes_personalizado' + activity + '_' + date + '.csv');
+    });
+  }
+
   // Exportação CSV 1: Participantes Detalhados ou Inscritos da Atividade (Respeita filtros ativos)
   function exportFullParticipantsCSV() {
     const dataToExport = currentFilteredParticipants;
@@ -2793,11 +2957,6 @@
 
     let csvContent = "";
     let fileName = "";
-    const cleanField = (val) => {
-      const text = (val ?? '').toString();
-      const safeText = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-      return `"${safeText.replace(/"/g, '""')}"`;
-    };
     const modFilter = document.getElementById('filterModalidade')?.value;
     const modSuffix = modFilter ? `_${modFilter}` : '';
 
@@ -2842,10 +3001,10 @@
       'Presença no evento', 'Presenças presenciais', 'Presenças on-line', 'Salas com presença presencial', 'Salas com presença on-line',
       'Recebeu material no credenciamento', 'Data do credenciamento'
     ];
-    csvContent = '\uFEFF' + headers.map(cleanField).join(';') + '\n';
+    csvContent = '\uFEFF' + headers.map(cleanCsvField).join(';') + '\n';
     dataToExport.forEach(p => {
       csvRows(p).forEach(row => {
-        csvContent += row.map(cleanField).join(';') + '\n';
+        csvContent += row.map(cleanCsvField).join(';') + '\n';
       });
     });
     const namePart = currentActivity
@@ -3482,6 +3641,7 @@
   });
 
   // Event Listeners de Exportação CSV
+  setupCustomCsvExport();
   const btnExportFullCsv = document.getElementById('btnExportFullCsv');
   if (btnExportFullCsv) btnExportFullCsv.addEventListener('click', exportFullParticipantsCSV);
 

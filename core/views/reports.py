@@ -225,6 +225,7 @@ def listar_participantes_detalhados(educadores_qs=None, atividade_selecionada_id
     ).prefetch_related(
         "formacoes__nivel",
         "formacoes__situacao",
+        "formacoes__modalidade",
         "funcoes__educador_escola__cidade__estado",
         "funcoes__educador_escola__escola",
         "funcoes__educador_escola__funcao",
@@ -347,6 +348,10 @@ def listar_participantes_detalhados(educadores_qs=None, atividade_selecionada_id
                     if insc.inscrito_em
                     else ""
                 ),
+                "data_alteracao": (
+                    timezone.localtime(insc.alterado_em).strftime("%d/%m/%Y %H:%M")
+                    if insc.alterado_em else ""
+                ),
                 "ativo": atividade.ativo,
                 "inscricoes_abertas": inscricoes_abertas,
             })
@@ -429,6 +434,19 @@ def listar_participantes_detalhados(educadores_qs=None, atividade_selecionada_id
         }
 
         reg = registro_participante(educador, vinculos)
+        reg["nome_social"] = educador.nome_social
+        reg["formacoes_detalhadas"] = [
+            {
+                "nivel": formacao.nivel.nome,
+                "curso": formacao.nome_curso,
+                "instituicao": formacao.instituicao,
+                "situacao": formacao.situacao.nome if formacao.situacao_id else "",
+                "modalidade": formacao.modalidade.nome if formacao.modalidade_id else "",
+                "ano_inicio": formacao.ano_inicio,
+                "ano_conclusao": formacao.ano_conclusao,
+            }
+            for formacao in educador.formacoes.all()
+        ]
         reg.update(dados_atividades)
         reg.update(dados_frequencia)
         participantes.append(reg)
