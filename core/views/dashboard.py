@@ -173,5 +173,19 @@ def dashboard(request):
                 if programacao.modalidade == "online" and programacao.pk in programacoes_atividade
             ]
 
-    context = {"atividades_disponiveis": atividades_disponiveis}
+    atividades_finalizadas = (
+        Atividade.objects.filter(ativo=True, data_fim__lt=horario_atual)
+        .prefetch_related(
+            Prefetch(
+                "inscricoes",
+                queryset=request.user.inscricoes_atividades.all(),
+                to_attr="inscricoes_do_usuario",
+            )
+        )
+        .order_by("-data_fim", "titulo", "pk")
+    )
+    context = {
+        "atividades_disponiveis": atividades_disponiveis,
+        "atividades_finalizadas": atividades_finalizadas,
+    }
     return render(request, "index.html", context)

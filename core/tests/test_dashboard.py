@@ -1,7 +1,12 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
+
+from core.models import Atividade, Inscricao
 
 
 class DashboardTests(TestCase):
@@ -24,6 +29,31 @@ class DashboardTests(TestCase):
         self.assertContains(response, f'href="{dashboard_url}" class="brand-link"')
         self.assertNotContains(response, 'href="/" class="nav-link"')
         self.assertNotContains(response, 'href="/" class="brand-link"')
+
+    def test_dashboard_lists_finished_events_and_own_registration(self):
+        agora = timezone.now()
+        finalizada = Atividade.objects.create(
+            titulo="Evento encerrado",
+            data_inicio=agora - timedelta(days=2),
+            data_fim=agora - timedelta(days=1),
+            inscricoes_fim=agora + timedelta(days=1),
+        )
+        Atividade.objects.create(
+            titulo="Evento inativo",
+            ativo=False,
+            data_inicio=finalizada.data_inicio,
+            data_fim=finalizada.data_fim,
+            inscricoes_fim=finalizada.inscricoes_fim,
+        )
+        Inscricao.objects.create(atividade=finalizada, usuario=self.user)
+
+        response = self.client.get(reverse("dashboard"))
+
+        self.assertQuerySetEqual(response.context["atividades_disponiveis"], [])
+        self.assertQuerySetEqual(response.context["atividades_finalizadas"], [finalizada])
+        self.assertContains(response, "Evento encerrado")
+        self.assertContains(response, "Inscrição confirmada")
+        self.assertContains(response, reverse("inscricao_comprovante", args=[finalizada.pk]))
 
     def test_regular_user_menu_hides_management_and_system_headers(self):
         response = self.client.get(reverse("dashboard"))

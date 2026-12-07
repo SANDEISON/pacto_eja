@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Dashboard | Pacto EJA{% endblock %}
+{% block title %}Eventos{% endblock %}
 {% block content_header %}{% endblock %}
 
 {% block content %}
@@ -81,6 +81,42 @@
       </div>
     {% empty %}
       <div class="col-12"><div class="activity-empty"><i class="bi bi-calendar2-check"></i><strong>Nenhuma inscrição aberta no momento</strong><span>Novas atividades aparecerão aqui assim que forem publicadas.</span></div></div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="mb-4" aria-labelledby="atividades-finalizadas-title">
+  <div class="dashboard-section-heading">
+    <h2 id="atividades-finalizadas-title">Eventos finalizados</h2>
+  </div>
+  <div class="row g-3">
+    {% for atividade in atividades_finalizadas %}
+      <div class="col-12 col-lg-6 col-xxl-4">
+        <article class="activity-card h-100">
+          <header>
+            <span class="activity-type activity-type-{{ atividade.tipo }}">{{ atividade.get_tipo_display }}</span>
+          </header>
+          <div class="activity-card-body">
+            <h3>{{ atividade.titulo }}</h3>
+            <p>{{ atividade.descricao|truncatewords:24 }}</p>
+            <dl>
+              <div><dt><i class="bi bi-calendar2-check" aria-hidden="true"></i><span class="visually-hidden">Encerramento</span></dt><dd>Finalizado em {{ atividade.data_fim|date:"d/m/Y \à\s H:i" }}</dd></div>
+            </dl>
+          </div>
+          {% for inscricao in atividade.inscricoes_do_usuario %}
+            <footer>
+              <div class="activity-registration-panel">
+                <div class="activity-registration-status"><span class="registration-ok"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Inscrição confirmada · {{ inscricao.get_modalidade_display }}</span></div>
+                <div class="activity-registration-actions">
+                  <a class="btn btn-sm activity-action activity-action-receipt" href="{% url 'inscricao_comprovante' atividade.pk %}"><i class="bi bi-file-earmark-check" aria-hidden="true"></i><span>Emitir comprovante de inscrição</span></a>
+                </div>
+              </div>
+            </footer>
+          {% endfor %}
+        </article>
+      </div>
+    {% empty %}
+      <div class="col-12"><div class="activity-empty"><i class="bi bi-calendar2-check" aria-hidden="true"></i><strong>Nenhum evento finalizado</strong></div></div>
     {% endfor %}
   </div>
 </section>

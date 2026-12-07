@@ -96,3 +96,6 @@ body.auth-page, body.error-page-custom { min-height: 100vh; margin: 0; backgroun
   .partner-ufpb-logo { width: 150px; height: 55px; }
   .partner-mec-logo { width: 150px; }
 }
+
+.auth-single-column .auth-layout { grid-template-columns: 1fr; }
+.auth-single-column .auth-form-card { transform: none; }

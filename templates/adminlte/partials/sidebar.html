@@ -3,7 +3,7 @@
     <div class="sidebar-brand {{ adminlte.classes_brand }}">
         <a href="{% url 'dashboard' %}" class="brand-link">
             {% if adminlte.logo_img %}<img src="{% static adminlte.logo_img %}" alt="{{ adminlte.logo_img_alt }}" class="{{ adminlte.logo_img_class }}">{% endif %}
-            <span class="brand-text {{ adminlte.classes_brand_text }}">{{ adminlte.logo_alt_text|default:"AdminLTE 4" }}</span>
+            <span class="brand-text {{ adminlte.classes_brand_text }}">{% if request.resolver_match.url_name == "dashboard" %}Eventos{% else %}{{ adminlte.logo_alt_text|default:"AdminLTE 4" }}{% endif %}</span>
         </a>
     </div>
 
