@@ -22,16 +22,10 @@
             <td>{% if perms.core.view_inscricao %}<a href="{% url 'atividade_inscricoes' atividade.pk %}">{{ atividade.total_inscricoes }}</a>{% else %}{{ atividade.total_inscricoes }}{% endif %}<small class="d-block">{{ atividade.vagas }} vagas presenciais · {{ atividade.vagas_online }} on-line</small></td>
             <td>{% if atividade.ativo %}<span class="status-pill status-active">Ativa</span>{% else %}<span class="status-pill status-inactive">Inativa</span>{% endif %}</td>
             <td class="text-end text-nowrap">
-              {% if perms.core.view_credenciamento %}<a class="btn btn-sm btn-outline-success" href="{% url 'atividade_credenciamento' atividade.pk %}" target="_blank" rel="noopener noreferrer" title="Credenciamento presencial (nova aba)" aria-label="Credenciamento presencial (nova aba)"><i class="bi bi-person-badge" aria-hidden="true"></i></a>{% endif %}
-              <a class="btn btn-sm btn-outline-danger" href="{% url 'atividade_inscricao_pdf' atividade.pk %}" title="Baixar PDF com QR code de inscrição" aria-label="Baixar PDF com QR code de inscrição"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></a>
-              {% if atividade.arquivo_programacao %}
-                <a class="btn btn-sm btn-outline-primary" href="{% url 'atividade_programacao_pdf' atividade.pk %}" title="Baixar PDF com QR code da programação" aria-label="Baixar PDF com QR code da programação"><i class="bi bi-qr-code" aria-hidden="true"></i></a>
-              {% endif %}
-              <a class="btn btn-sm btn-outline-info" href="{% url 'frequencia_index' %}" title="Ver frequências" aria-label="Ver frequências"><i class="bi bi-calendar-check" aria-hidden="true"></i></a>
-              {% if perms.core.view_inscricao %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'atividade_inscricoes' atividade.pk %}" title="Ver inscrições"><i class="bi bi-people"></i></a>{% endif %}
-              {% if atividade.permite_submissao and perms.core.add_chamadaavaliadores %}{% if atividade.chamada_avaliadores %}<a class="btn btn-sm btn-outline-success" href="{% url 'chamada_avaliadores_update' atividade.chamada_avaliadores.pk %}" title="Editar chamada de avaliadores"><i class="bi bi-person-check"></i></a>{% else %}<a class="btn btn-sm btn-outline-success" href="{% url 'chamada_avaliadores_create' %}?atividade={{ atividade.pk }}" title="Criar chamada de avaliadores"><i class="bi bi-person-plus"></i></a>{% endif %}{% endif %}
-              {% if perms.core.change_atividade %}<a class="btn btn-sm btn-outline-primary" href="{% url 'atividade_update' atividade.pk %}" title="Editar"><i class="bi bi-pencil"></i></a>{% endif %}
-              {% if perms.core.delete_atividade and not atividade.total_inscricoes %}<a class="btn btn-sm btn-outline-danger" href="{% url 'atividade_delete' atividade.pk %}" title="Excluir"><i class="bi bi-trash"></i></a>{% endif %}
+              <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
+                      data-bs-target="#acoes-{{ atividade.pk }}" aria-haspopup="dialog">
+                <i class="bi bi-three-dots" aria-hidden="true"></i> Ver opções
+              </button>
             </td>
           </tr>{% empty %}<tr><td colspan="8" class="empty-state">Nenhuma atividade cadastrada.</td></tr>{% endfor %}
         </tbody>
@@ -40,4 +34,29 @@
     {% include "management/_pagination.html" %}
   </section>
 </div>
+
+{% for atividade in atividades %}
+<div class="modal fade" id="acoes-{{ atividade.pk }}" tabindex="-1" aria-labelledby="titulo-acoes-{{ atividade.pk }}" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5 text-break" id="titulo-acoes-{{ atividade.pk }}">{{ atividade.titulo }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body d-grid gap-2">
+        {% if perms.core.view_credenciamento %}<a class="btn text-start btn-outline-success" href="{% url 'atividade_credenciamento' atividade.pk %}" target="_blank" rel="noopener noreferrer"><i class="bi bi-person-badge me-2" aria-hidden="true"></i> Credenciamento presencial (nova aba)</a>{% endif %}
+        <a class="btn text-start btn-outline-danger" href="{% url 'atividade_inscricao_pdf' atividade.pk %}"><i class="bi bi-file-earmark-pdf me-2" aria-hidden="true"></i> Baixar PDF com QR code de inscrição</a>
+        {% if atividade.arquivo_programacao %}
+          <a class="btn text-start btn-outline-primary" href="{% url 'atividade_programacao_pdf' atividade.pk %}"><i class="bi bi-qr-code me-2" aria-hidden="true"></i> Baixar PDF com QR code da programação</a>
+        {% endif %}
+        <a class="btn text-start btn-outline-info" href="{% url 'frequencia_index' %}"><i class="bi bi-calendar-check me-2" aria-hidden="true"></i> Ver frequências</a>
+        {% if perms.core.view_inscricao %}<a class="btn text-start btn-outline-secondary" href="{% url 'atividade_inscricoes' atividade.pk %}"><i class="bi bi-people me-2" aria-hidden="true"></i> Ver inscrições</a>{% endif %}
+        {% if atividade.permite_submissao and perms.core.add_chamadaavaliadores %}{% if atividade.chamada_avaliadores %}<a class="btn text-start btn-outline-success" href="{% url 'chamada_avaliadores_update' atividade.chamada_avaliadores.pk %}"><i class="bi bi-person-check me-2" aria-hidden="true"></i> Editar chamada de avaliadores</a>{% else %}<a class="btn text-start btn-outline-success" href="{% url 'chamada_avaliadores_create' %}?atividade={{ atividade.pk }}"><i class="bi bi-person-plus me-2" aria-hidden="true"></i> Criar chamada de avaliadores</a>{% endif %}{% endif %}
+        {% if perms.core.change_atividade %}<a class="btn text-start btn-outline-primary" href="{% url 'atividade_update' atividade.pk %}"><i class="bi bi-pencil me-2" aria-hidden="true"></i> Editar</a>{% endif %}
+        {% if perms.core.delete_atividade and not atividade.total_inscricoes %}<a class="btn text-start btn-outline-danger" href="{% url 'atividade_delete' atividade.pk %}"><i class="bi bi-trash me-2" aria-hidden="true"></i> Excluir</a>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
 {% endblock %}
