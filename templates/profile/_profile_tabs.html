@@ -1,0 +1,64 @@
+    {% url 'profile' as profile_url %}
+    <section class="profile-account-section">
+      <div class="profile-account-heading"><i class="bi bi-person-vcard"></i><div><h2>{{ profile_heading|default:"Dados da conta" }}</h2><p>{{ profile_description|default:"Consulte e atualize as informações disponíveis no seu perfil." }}</p></div></div>
+
+      <div class="profile-tabs-card">
+        <ul class="nav profile-tabs" id="profile-tabs" role="tablist">
+          <li class="nav-item" role="presentation"><button class="nav-link{% if active_profile_tab != 'education' %} active{% endif %}" id="personal-tab" data-bs-toggle="tab" data-bs-target="#personal-pane" type="button" role="tab" aria-controls="personal-pane" aria-selected="{% if active_profile_tab != 'education' %}true{% else %}false{% endif %}"><i class="bi bi-person"></i><span>Pessoais</span></button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link{% if active_profile_tab == 'education' %} active{% endif %}" id="education-tab" data-bs-toggle="tab" data-bs-target="#education-pane" type="button" role="tab" aria-controls="education-pane" aria-selected="{% if active_profile_tab == 'education' %}true{% else %}false{% endif %}"><i class="bi bi-mortarboard"></i><span>Formação</span></button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link" id="address-tab" data-bs-toggle="tab" data-bs-target="#address-pane" type="button" role="tab" aria-controls="address-pane" aria-selected="false"><i class="bi bi-geo-alt"></i><span>Endereço</span></button></li>
+          <li class="nav-item" role="presentation"><button class="nav-link" id="contact-tab" data-bs-toggle="tab" data-bs-target="#contact-pane" type="button" role="tab" aria-controls="contact-pane" aria-selected="false"><i class="bi bi-telephone"></i><span>Contatos</span></button></li>
+        </ul>
+
+        <div class="tab-content profile-tab-content" id="profile-tab-content">
+          <div class="tab-pane{% if active_profile_tab != 'education' %} active{% endif %}" id="personal-pane" role="tabpanel" aria-labelledby="personal-tab" tabindex="0">
+            <div class="profile-tab-heading"><h3>Informações pessoais</h3><p>Dados de identificação da conta.</p></div>
+            <div class="row g-3">
+              {% include "management/_field.html" with field=user_form.full_name column="col-12" %}
+              {% include "management/_field.html" with field=educador_form.nome_social column="col-12" %}
+              {% include "management/_field.html" with field=educador_form.cpf column="col-12 col-md-6" %}
+              {% include "management/_field.html" with field=educador_form.data_nascimento column="col-12 col-md-6" %}
+              {% include "management/_field.html" with field=educador_form.genero column="col-12 col-md-6" %}
+              {% include "management/_field.html" with field=educador_form.cor_raca column="col-12 col-md-6" %}
+              {% include "management/_field.html" with field=educador_form.estado_civil column="col-12 col-md-6" %}
+            </div>
+          </div>
+
+          <div class="tab-pane{% if active_profile_tab == 'education' %} active{% endif %}" id="education-pane" role="tabpanel" aria-labelledby="education-tab" tabindex="0">
+            <div class="profile-tab-heading formation-heading"><div><h3>Formação acadêmica</h3><p>Consulte e atualize o histórico de formação.</p></div><a class="btn btn-primary btn-sm" id="add-formation" href="{{ profile_form_url|default:profile_url }}?adicionar_formacao=1#education-pane"><i class="bi bi-plus-lg"></i> Adicionar formação</a></div>
+            {{ formacao_formset.management_form }}
+            {% if formacao_formset.non_form_errors %}<div class="invalid-feedback d-block mb-3">{{ formacao_formset.non_form_errors }}</div>{% endif %}
+            <div class="formation-records-block" id="formation-records-block" aria-label="Registros de formações" tabindex="0">
+              <div class="formation-list" id="formation-list">
+                {% for formacao_form in formacao_formset %}
+                  {% include "profile/_formacao_form.html" with form=formacao_form %}
+                {% endfor %}
+                <div class="formation-empty{% if formacao_formset.forms %} d-none{% endif %}" id="formation-empty"><i class="bi bi-mortarboard"></i><strong>Nenhuma formação cadastrada</strong><p>Use o botão “Adicionar formação” para começar.</p></div>
+              </div>
+            </div>
+            <template id="formation-empty-form">{% include "profile/_formacao_form.html" with form=formacao_formset.empty_form %}</template>
+          </div>
+
+          <div class="tab-pane" id="address-pane" role="tabpanel" aria-labelledby="address-tab" tabindex="0">
+            <div class="profile-tab-heading"><h3>Endereço</h3><p>Informe o endereço residencial.</p></div>
+            <div class="row g-3">
+              {% include "management/_field.html" with field=endereco_form.cep column="col-12 col-md-4" %}
+              {% include "management/_field.html" with field=endereco_form.logradouro column="col-12 col-md-8" %}
+              {% include "management/_field.html" with field=endereco_form.numero column="col-12 col-md-4" %}
+              {% include "management/_field.html" with field=endereco_form.complemento column="col-12 col-md-8" %}
+              {% include "management/_field.html" with field=endereco_form.bairro column="col-12 col-md-6" %}
+              {% include "management/_field.html" with field=endereco_form.estado column="col-12 col-md-2" %}
+              {% include "management/_field.html" with field=endereco_form.cidade column="col-12 col-md-4" %}
+            </div>
+          </div>
+
+          <div class="tab-pane" id="contact-pane" role="tabpanel" aria-labelledby="contact-tab" tabindex="0">
+            <div class="profile-tab-heading"><h3>Contatos</h3><p>E-mail e telefone de contato.</p></div>
+            <div class="row g-3">
+              {% include "management/_field.html" with field=user_form.email column="col-12" %}
+              {% include "management/_field.html" with field=educador_form.telefone column="col-12" %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
