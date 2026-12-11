@@ -148,3 +148,26 @@ body { font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; col
   --bs-btn-border-radius: 9px;
   min-height: 44px;
 }
+
+.activity-card-with-image {
+  background-color: #09182f;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  color: white;
+}
+.activity-card-with-image > footer {
+  background: transparent;
+  border-color: rgb(255 255 255 / 25%);
+}
+.activity-card-with-image .activity-card-body :is(h3, p, dt, dd),
+.activity-card-with-image .activity-submission { color: white; }
+.activity-card-with-image dd a { color: #bdeaff; text-decoration: underline; }
+.activity-card-with-image .text-body-secondary { color: white !important; }
+.activity-card-with-image .btn-outline-primary {
+  --bs-btn-color: white;
+  --bs-btn-border-color: white;
+  --bs-btn-hover-color: #09182f;
+  --bs-btn-hover-bg: white;
+  --bs-btn-hover-border-color: white;
+}

@@ -90,7 +90,7 @@ class AtividadeForm(BootstrapFormMixin, forms.ModelForm):
         fields = (
             "tipo", "modalidade", "vagas", "vagas_online", "titulo", "descricao", "endereco", "local", "link", "data_inicio", "data_fim",
             "inscricoes_inicio", "inscricoes_fim", "permite_submissao",
-            "modelo_submissao", "submissoes_fim", "ativo", "arquivo_programacao",
+            "modelo_submissao", "submissoes_fim", "ativo", "imagem", "arquivo_programacao",
         )
         widgets = {
             "arquivo_programacao": forms.FileInput(),
@@ -109,6 +109,7 @@ class AtividadeForm(BootstrapFormMixin, forms.ModelForm):
         """Configura formatos HTML5 e textos de ajuda exibidos na administração."""
         super().__init__(*args, **kwargs)
         self.fields["data_inicio"].label = "Inicio do evento"
+        self.fields["imagem"].widget.template_name = "core/widgets/imagem_atividade.html"
         self.fields["data_fim"].label = "Termino do evento"
         self.fields["endereco"].help_text = "Informe o nome do local ou o endereço como texto."
         self.fields["local"].help_text = "Cole o link do local do evento no Google Maps."

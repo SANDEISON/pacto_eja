@@ -10,6 +10,7 @@
   {% include "management/_form_errors.html" %}
   <section class="form-section"><div class="section-heading"><span><i class="bi bi-calendar2-event"></i></span><div><h2>Informações da atividade</h2><p>Cadastre um evento, palestra ou curso que será exibido no dashboard.</p></div></div><div class="row g-3">
     {% include "management/_field.html" with field=form.tipo column="col-12 col-md-4" %}{% include "management/_field.html" with field=form.modalidade column="col-12 col-md-4" %}{% include "management/_field.html" with field=form.titulo column="col-12 col-md-4" %}{% include "management/_field.html" with field=form.descricao column="col-12" %}{% include "management/_field.html" with field=form.endereco column="col-12" %}{% include "management/_field.html" with field=form.local column="col-12 col-md-6" %}{% include "management/_field.html" with field=form.link column="col-12 col-md-6" %}
+    {% include "management/_field.html" with field=form.imagem column="col-12" %}
     {% include "management/_field.html" with field=form.arquivo_programacao column="col-12" %}
     {% if object.arquivo_programacao %}
       <div class="col-12"><a href="{% url 'atividade_programacao_publica' object.token_programacao_publica %}">Link público da programação</a></div>

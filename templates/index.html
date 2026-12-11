@@ -14,7 +14,8 @@
   <div class="row g-3">
     {% for atividade in atividades_disponiveis %}
       <div class="col-12 col-lg-6 col-xxl-4">
-        <article class="activity-card h-100">
+        <article class="activity-card h-100{% if atividade.imagem %} activity-card-with-image{% endif %}"
+                 {% if atividade.imagem %}style="background-image: linear-gradient(rgba(9, 24, 47, .52), rgba(9, 24, 47, .74)), url('{% url 'atividade_imagem' atividade.pk %}')"{% endif %}>
           <header>
             <span class="activity-type activity-type-{{ atividade.tipo }}">{{ atividade.get_tipo_display }}</span>
             {% if atividade.permite_submissao %}<span class="activity-submission"><i class="bi bi-file-earmark-pdf"></i> Aceita trabalhos</span>{% endif %}
@@ -92,7 +93,8 @@
   <div class="row g-3">
     {% for atividade in atividades_finalizadas %}
       <div class="col-12 col-lg-6 col-xxl-4">
-        <article class="activity-card h-100">
+        <article class="activity-card h-100{% if atividade.imagem %} activity-card-with-image{% endif %}"
+                 {% if atividade.imagem %}style="background-image: linear-gradient(rgba(9, 24, 47, .52), rgba(9, 24, 47, .74)), url('{% url 'atividade_imagem' atividade.pk %}')"{% endif %}>
           <header>
             <span class="activity-type activity-type-{{ atividade.tipo }}">{{ atividade.get_tipo_display }}</span>
           </header>

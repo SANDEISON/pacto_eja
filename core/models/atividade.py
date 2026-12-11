@@ -35,6 +35,10 @@ class Atividade(models.Model):
     vagas = models.PositiveIntegerField("vagas presenciais", default=0, help_text="Limite de inscrições presenciais no evento. Zero significa sem vagas.")
     vagas_online = models.PositiveIntegerField("vagas on-line", default=0, help_text="Limite de inscrições on-line no evento. Zero significa sem vagas.")
     titulo = models.CharField("título", max_length=180)
+    imagem = models.ImageField(
+        "imagem do evento", upload_to="atividades/imagens/", blank=True,
+        help_text="Exibida no card do painel. Recomenda-se uma imagem horizontal em 16:9.",
+    )
     descricao = models.TextField("descrição")
     endereco = models.CharField("endereço", max_length=255, blank=True)
     local = models.CharField("link Local do evento", max_length=255, blank=True)

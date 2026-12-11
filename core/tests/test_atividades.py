@@ -162,6 +162,28 @@ class AtividadeFlowTests(TestCase):
         self.assertNotContains(response, "Acessar evento on-line")
         self.assertNotContains(response, self.atividade.link)
 
+    def test_dashboard_activity_image(self):
+        from io import BytesIO
+        from PIL import Image
+        from ..forms.atividade_form import AtividadeForm
+
+        url = reverse("atividade_imagem", args=[self.atividade.pk])
+        self.assertNotContains(self.client.get(reverse("dashboard")), url)
+        with TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            buffer = BytesIO()
+            Image.new("RGB", (16, 9)).save(buffer, format="PNG")
+            upload = SimpleUploadedFile("evento.png", buffer.getvalue(), "image/png")
+            self.atividade.imagem = AtividadeForm().fields["imagem"].clean(upload)
+            self.atividade.save()
+            self.assertIn(url, str(AtividadeForm(instance=self.atividade)["imagem"]))
+            self.assertContains(self.client.get(reverse("dashboard")), url)
+            response = self.client.get(url)
+            self.assertEqual(response["Content-Type"], "image/png")
+            self.assertEqual(b"".join(response.streaming_content), buffer.getvalue())
+            self.atividade.ativo = False
+            self.atividade.save()
+            self.assertEqual(self.client.get(url).status_code, 404)
+
     def test_academic_work_uses_updated_proposal_fields(self):
         response = self.client.get(reverse("atividade_inscricao", args=[self.atividade.pk]))
 

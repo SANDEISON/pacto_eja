@@ -1,0 +1,8 @@
+{% if widget.is_initial %}
+  <img class="d-block img-thumbnail mb-2" width="240" src="{% url 'atividade_imagem' widget.value.instance.pk %}" alt="Imagem atual do evento">
+  <label class="mb-2">
+    <input type="checkbox" name="{{ widget.checkbox_name }}"{% if widget.attrs.checked %} checked{% endif %}>
+    Remover imagem
+  </label>
+{% endif %}
+{% include "django/forms/widgets/input.html" %}

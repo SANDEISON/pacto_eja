@@ -34,6 +34,20 @@ def atividades_visiveis_no_painel(usuario, horario_atual):
 
 
 @login_required
+def imagem_atividade(request, pk):
+    atividades = Atividade.objects.exclude(imagem="")
+    if not request.user.has_perm("core.change_atividade"):
+        agora = timezone.now()
+        visiveis = atividades_visiveis_no_painel(request.user, agora)
+        atividades = atividades.filter(Q(ativo=True, data_fim__lt=agora) | Q(pk__in=visiveis))
+    atividade = get_object_or_404(atividades.only("imagem"), pk=pk)
+    try:
+        return FileResponse(atividade.imagem.open("rb"))
+    except FileNotFoundError as exc:
+        raise Http404 from exc
+
+
+@login_required
 def baixar_programacao_atividade(request, pk):
     atividades = Atividade.objects.all()
     if not request.user.has_perm("core.change_atividade"):

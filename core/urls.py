@@ -4,7 +4,7 @@ from django.views.generic import RedirectView
 from . import views
 from .views.atividade_inscricao_pdf import atividade_inscricao_pdf, atividade_programacao_pdf
 from .views.credenciamento import atividade_credenciamento, atividade_credenciamento_pdf
-from .views.dashboard import acessar_sala_online_publica, baixar_programacao_atividade, baixar_programacao_publica, salas_online_publicas
+from .views.dashboard import acessar_sala_online_publica, baixar_programacao_atividade, baixar_programacao_publica, imagem_atividade, salas_online_publicas
 from .views import frequencia as frequencia_views
 
 
@@ -30,6 +30,7 @@ urlpatterns = [
     path("relatorios/certificados/exportar-csv/", views.reports_certificados_export_csv, name="reports_certificados_export_csv"),
     path("", RedirectView.as_view(pattern_name="cadastro_educador", permanent=False), name="home"),
     path("painel/", views.dashboard, name="dashboard"),
+    path("atividades/<int:pk>/imagem/", imagem_atividade, name="atividade_imagem"),
     path("atividades/<int:pk>/programacao/baixar/", baixar_programacao_atividade, name="atividade_programacao_download"),
     path("atividades/programacao/<str:token>/", baixar_programacao_publica, name="atividade_programacao_publica"),
     path("atividades/<int:pk>/inscricao/", views.inscricao_atividade, name="atividade_inscricao"),
