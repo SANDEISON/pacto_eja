@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}{{ catalog.title }} | Pacto EJA{% endblock %}
 {% block page_title %}Gerenciar {{ catalog.title|lower }}{% endblock %}
@@ -79,7 +80,9 @@
         <p>Educador: <strong id="reset-nome"></strong></p>
         {% if eventos_senha %}
           <label class="form-label" for="reset-evento">Evento</label>
-          <select class="form-select" name="evento" id="reset-evento" required>
+          <select class="form-select" name="evento" id="reset-evento" required
+                  data-searchable-user-select data-search-placeholder="Buscar evento por nome ou data"
+                  data-search-empty="Nenhum evento encontrado.">
             <option value="">Selecione o evento</option>
             {% for evento in eventos_senha %}
               <option value="{{ evento.pk }}"{% if not evento.tem_senha %} disabled{% endif %}>{{ evento.titulo }} — {{ evento.data_inicio|date:"d/m/Y" }}{% if not evento.ativo %} (inativo){% endif %}{% if not evento.tem_senha %} — sem senha configurada{% endif %}</option>
@@ -95,15 +98,21 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-        {% if pode_redefinir %}<button type="submit" class="btn btn-primary">Redefinir senha</button>{% endif %}
+        {% if pode_redefinir %}<button type="submit" class="btn btn-primary" disabled>Redefinir senha</button>{% endif %}
       </div>
     </form>
   </div>
 </div>
+<script src="{% static 'js/catalog_form.js' %}?v=20261211-eventos"></script>
 <script>
+  document.getElementById('reset-evento')?.addEventListener('change', function () {
+    const submit = this.form.querySelector('[type="submit"]');
+    if (submit) submit.disabled = !this.value;
+  });
   document.getElementById('reset-educador').addEventListener('show.bs.modal', function (event) {
     const form = this.querySelector('form');
     form.reset();
+    form.querySelector('[name="evento"]')?.dispatchEvent(new Event('change'));
     form.action = event.relatedTarget.dataset.url;
     this.querySelector('#reset-nome').textContent = event.relatedTarget.dataset.educador;
   });

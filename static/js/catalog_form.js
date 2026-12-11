@@ -24,9 +24,14 @@ document.addEventListener("DOMContentLoaded", () => {
       trigger.setAttribute("role", "combobox");
       trigger.setAttribute("aria-haspopup", "listbox");
       trigger.setAttribute("aria-expanded", "false");
+      if (select.labels?.length) {
+        trigger.id = select.id + "-trigger";
+        Array.from(select.labels).forEach((label) => { label.htmlFor = trigger.id; });
+      }
 
       const menu = document.createElement("div");
       menu.className = "searchable-user-select-menu";
+      if (select.closest(".modal")) menu.classList.add("position-static", "mt-1");
       menu.hidden = true;
 
       const search = document.createElement("input");
@@ -75,6 +80,8 @@ document.addEventListener("DOMContentLoaded", () => {
         matches.forEach((option) => {
           const item = document.createElement("button");
           item.type = "button";
+          item.disabled = option.disabled;
+          if (option.disabled) item.classList.add("text-secondary", "opacity-75");
           item.className = "searchable-user-select-option";
           item.textContent = option.textContent.trim();
           item.dataset.value = option.value;
@@ -84,12 +91,8 @@ document.addEventListener("DOMContentLoaded", () => {
           item.addEventListener("click", () => choose(option));
           list.append(item);
         });
-        const userCount = matches.filter((option) => option.value).length;
-        feedback.textContent = query
-          ? `${userCount} usuário${userCount === 1 ? " encontrado" : "s encontrados"}`
-          : "";
         feedback.hidden = Boolean(matches.length);
-        if (!matches.length) feedback.textContent = "Nenhum usuário encontrado.";
+        feedback.textContent = matches.length ? "" : (select.dataset.searchEmpty || "Nenhum usuário encontrado.");
       }
 
       trigger.addEventListener("click", () => {
@@ -104,7 +107,14 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       search.addEventListener("input", renderOptions);
       wrapper.addEventListener("keydown", (event) => {
+        if (menu.hidden) return;
+        if (event.key === "Enter" && event.target === search) {
+          event.preventDefault();
+          list.querySelector('button:not(:disabled):not([data-value=""])')?.click();
+        }
         if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
           closeMenu();
           trigger.focus();
         }
