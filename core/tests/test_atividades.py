@@ -5,6 +5,7 @@ from threading import Barrier
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import close_old_connections
@@ -1541,6 +1542,136 @@ class AtividadeManagementTests(TestCase):
         regular = get_user_model().objects.create_user(username="regular@example.com", password="SenhaForte2026!")
         self.client.force_login(regular)
         self.assertEqual(self.client.get(reverse("atividade_list")).status_code, 403)
+
+    def test_administracao_edita_inscricao_apos_encerramento(self):
+        atividade = self.create_activity()
+        atividade.inscricoes_fim = timezone.now() - timedelta(days=1)
+        atividade.save(update_fields=("inscricoes_fim",))
+        usuario = get_user_model().objects.create_user(username="participante")
+        inscricao = Inscricao.objects.create(atividade=atividade, usuario=usuario)
+        lista = reverse("atividade_inscricoes", args=[atividade.pk])
+        edicao = reverse("atividade_inscricao_editar", args=[atividade.pk, inscricao.pk])
+
+        self.client.force_login(usuario)
+        self.assertEqual(self.client.get(edicao).status_code, 403)
+        self.assertEqual(
+            self.client.post(edicao, {"modalidade_inscricao": "online"}).status_code, 403
+        )
+
+        admin = get_user_model().objects.create_superuser(username="admin")
+        self.client.force_login(admin)
+        self.assertContains(self.client.get(lista), edicao)
+        resposta = self.client.get(edicao)
+        self.assertContains(resposta, usuario.username)
+        self.assertEqual(resposta.context["form"]["modalidade_inscricao"].value(), "presencial")
+        outra_atividade = self.create_activity()
+        outra_edicao = reverse("atividade_inscricao_editar", args=[outra_atividade.pk, inscricao.pk])
+        self.assertEqual(self.client.get(outra_edicao).status_code, 404)
+
+        resposta = self.client.post(edicao, {"modalidade_inscricao": "online"})
+        self.assertRedirects(resposta, lista)
+        inscricao.refresh_from_db()
+        self.assertEqual(inscricao.modalidade, Inscricao.Modalidade.ONLINE)
+        self.assertIsNotNone(inscricao.alterado_em)
+
+    def test_edicao_da_inscricao_atualiza_dados_pessoais_com_permissao(self):
+        atividade = self.create_activity()
+        usuario = get_user_model().objects.create_user(
+            username="participante", first_name="Ana", last_name="Silva", email="ana@example.com"
+        )
+        educador = usuario.educador
+        educador.telefone = "83999990000"
+        educador.save(update_fields=("telefone",))
+        inscricao = Inscricao.objects.create(atividade=atividade, usuario=usuario)
+        edicao = reverse("atividade_inscricao_editar", args=[atividade.pk, inscricao.pk])
+        dados = {
+            "modalidade_inscricao": "online",
+            "usuario-full_name": "Ana Souza",
+            "usuario-email": "ana.souza@example.com",
+            "educador-telefone": "83999991111",
+        }
+
+        operador = get_user_model().objects.create_user(username="operador")
+        operador.user_permissions.add(
+            Permission.objects.get(content_type__app_label="core", codename="change_inscricao")
+        )
+        self.client.force_login(operador)
+        self.assertNotContains(self.client.get(edicao), 'name="educador-telefone"')
+        self.assertEqual(self.client.post(edicao, dados).status_code, 302)
+        educador.refresh_from_db()
+        usuario.refresh_from_db()
+        self.assertEqual(educador.telefone, "83999990000")
+        self.assertEqual(usuario.get_full_name(), "Ana Silva")
+
+        operador.user_permissions.add(
+            Permission.objects.get(content_type__app_label="core", codename="change_educador")
+        )
+        resposta = self.client.get(edicao)
+        self.assertEqual(resposta.context["user_form"]["full_name"].value(), "Ana Silva")
+        self.assertEqual(resposta.context["educador_form"]["telefone"].value(), "83999990000")
+        resposta = self.client.post(edicao, dados | {"educador-cpf": "123"})
+        self.assertTrue(resposta.context["educador_form"].errors["cpf"])
+        usuario.refresh_from_db()
+        self.assertEqual(usuario.email, "ana@example.com")
+
+        self.assertEqual(self.client.post(edicao, dados).status_code, 302)
+        educador.refresh_from_db()
+        usuario.refresh_from_db()
+        self.assertEqual(educador.nome_completo, "Ana Souza")
+        self.assertEqual(educador.telefone, "83999991111")
+        self.assertEqual(usuario.email, "ana.souza@example.com")
+
+    def test_edicao_da_inscricao_salva_endereco_e_formacao_nas_abas_do_perfil(self):
+        atividade = self.create_activity()
+        usuario = get_user_model().objects.create_user(username="participante", first_name="Ana")
+        inscricao = Inscricao.objects.create(atividade=atividade, usuario=usuario)
+        admin = get_user_model().objects.create_superuser(username="admin")
+        self.client.force_login(admin)
+        edicao = reverse("atividade_inscricao_editar", args=[atividade.pk, inscricao.pk])
+        estado, _ = Estado.objects.get_or_create(sigla="PB", defaults={"nome_estado": "Paraíba"})
+        cidade, _ = Cidade.objects.get_or_create(estado=estado, nome_cidade="João Pessoa")
+        nivel, _ = Nivel.objects.get_or_create(codigo="mestrado", defaults={"nome": "Mestrado"})
+        situacao, _ = Situacao.objects.get_or_create(codigo="cursando", defaults={"nome": "Cursando"})
+        modalidade, _ = Modalidade.objects.get_or_create(codigo="presencial", defaults={"nome": "Presencial"})
+
+        resposta = self.client.get(edicao)
+        for aba in ("personal", "education", "address", "contact"):
+            self.assertContains(resposta, f'id="{aba}-tab"')
+        self.assertContains(resposta, f'href="{edicao}?adicionar_formacao=1#education-pane"')
+        self.assertContains(
+            self.client.get(edicao, {"adicionar_formacao": "1"}),
+            'class="tab-pane active" id="education-pane"',
+        )
+
+        dados = {
+            "modalidade_inscricao": "presencial",
+            "usuario-full_name": "Ana",
+            "endereco-logradouro": "Rua do Sol",
+            "endereco-estado": estado.pk,
+            "endereco-cidade": cidade.pk,
+            "formacao-TOTAL_FORMS": 1,
+            "formacao-INITIAL_FORMS": 0,
+            "formacao-0-nivel": nivel.pk,
+            "formacao-0-nome_curso": "Educação",
+            "formacao-0-instituicao": "UFPB",
+            "formacao-0-situacao": situacao.pk,
+            "formacao-0-modalidade": modalidade.pk,
+            "formacao-0-ano_inicio": 2020,
+        }
+        self.assertEqual(self.client.post(edicao, dados).status_code, 302)
+        endereco = Endereco.objects.get(educador=usuario.educador)
+        formacao = usuario.educador.formacoes.get()
+        self.assertEqual(endereco.cidade, cidade)
+        self.assertEqual(endereco.logradouro, "Rua do Sol")
+        self.assertEqual(formacao.nome_curso, "Educação")
+
+        dados.update({
+            "formacao-INITIAL_FORMS": 1,
+            "formacao-0-id": formacao.pk,
+            "formacao-0-DELETE": "on",
+        })
+        self.assertEqual(self.client.post(edicao, dados).status_code, 302)
+        self.assertFalse(usuario.educador.formacoes.exists())
 
     def test_superuser_can_open_management(self):
         admin = get_user_model().objects.create_superuser(

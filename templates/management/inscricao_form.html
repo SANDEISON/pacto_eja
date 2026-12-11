@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Editar inscrição | Pacto EJA{% endblock %}
+{% block page_title %}Editar inscrição{% endblock %}
+{% block breadcrumb %}
+  <li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Início</a></li>
+  <li class="breadcrumb-item"><a href="{% url 'atividade_list' %}">Eventos e atividades</a></li>
+  <li class="breadcrumb-item"><a href="{% url 'atividade_inscricoes' atividade.pk %}">Inscrições</a></li>
+  <li class="breadcrumb-item active">Editar</li>
+{% endblock %}
+{% block content %}
+<div class="management-shell">
+  <section class="management-card">
+    <header class="management-toolbar">
+      <div>
+        <strong>{{ inscricao.usuario.get_full_name|default:inscricao.usuario.username }}</strong>
+        <small class="d-block text-body-secondary">{{ atividade.titulo }}</small>
+      </div>
+    </header>
+    <form method="post" id="profile-form" class="profile-form p-3" novalidate data-cidades-url="{% url 'cadastro_educador_cidades' %}">
+      {% csrf_token %}
+      {% if educador_form %}
+        {% if user_form.non_field_errors or educador_form.non_field_errors or endereco_form.non_field_errors %}
+          <div class="alert alert-danger">Verifique os dados do educador.</div>
+        {% endif %}
+        {% include "profile/_profile_tabs.html" with profile_heading="Dados pessoais do educador" profile_description="As alterações também serão aplicadas ao perfil do educador." profile_form_url=request.path %}
+      {% endif %}
+      <h2 class="h5">Dados da inscrição</h2>
+      {{ form.non_field_errors }}
+      <div class="row g-3">
+        {% include "management/_field.html" with field=form.modalidade_inscricao column="col-12 col-md-6" %}
+        {% if form.programacoes.field.queryset %}
+          {% include "management/_field.html" with field=form.programacoes column="col-12" %}
+        {% endif %}
+        {% if form.refeicoes.field.queryset %}
+          {% include "management/_field.html" with field=form.refeicoes column="col-12" %}
+        {% endif %}
+      </div>
+      <div class="d-flex gap-2 mt-3">
+        <a class="btn btn-light" href="{% url 'atividade_inscricoes' atividade.pk %}">Cancelar</a>
+        <button class="btn btn-primary" type="submit">Salvar alterações</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}
+
+{% block page_js %}
+  {% if educador_form %}{% include "profile/_profile_tabs_script.html" %}{% endif %}
+{% endblock %}

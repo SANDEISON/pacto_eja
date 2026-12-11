@@ -20,15 +20,19 @@ from ..forms import (
     AtividadeSalaProgramacaoFormSet,
     CoautorFormSet,
     DadosPessoaisInscricaoForm,
+    EducadorForm,
     EnderecoForm,
     EvidenciaTrabalhoFormSet,
     FormacaoFormSet,
+    FormacaoFormSetWithExtra,
     ProfileUserForm,
     ProgramacaoSalaInlineForm,
     SalaAtividadeForm,
     TrabalhoForm,
     TrabalhoMunicipioFormSet,
 )
+from ..access_profiles import can_reset_educator_password
+from ..forms.atividade_form import ParticipacaoInscricaoForm
 from ..models import (
     Atividade,
     DesignacaoAvaliacao,
@@ -705,14 +709,19 @@ def _salvar_inscricao(atividade, formularios):
     except IntegrityError:
         inscricao = Inscricao.objects.get(atividade=atividade, usuario=usuario)
         foi_criada = False
-    modalidade = formularios.dados_pessoais.cleaned_data["modalidade_inscricao"]
+    _salvar_participacao_inscricao(inscricao, formularios.dados_pessoais.cleaned_data, foi_criada)
+    return inscricao, foi_criada
+
+
+def _salvar_participacao_inscricao(inscricao, dados, foi_criada=False):
+    modalidade = dados["modalidade_inscricao"]
     refeicoes = (
-        formularios.dados_pessoais.cleaned_data["refeicoes"]
+        dados["refeicoes"]
         if modalidade == Inscricao.Modalidade.PRESENCIAL
         else ()
     )
     campos_alterados = []
-    programacoes = list(formularios.dados_pessoais.cleaned_data["programacoes"])
+    programacoes = list(dados["programacoes"])
     programacoes.extend(
         inscricao.programacoes.filter(publica=True, modalidade__in=[modalidade, Inscricao.Modalidade.ONLINE])
     )
@@ -731,7 +740,115 @@ def _salvar_inscricao(atividade, formularios):
         inscricao.save(update_fields=campos_alterados)
     inscricao.refeicoes.set(refeicoes)
     inscricao.programacoes.set(programacoes)
-    return inscricao, foi_criada
+
+
+def _bloquear_programacoes(atividade):
+    # Uma programação pode ser compartilhada por eventos. Bloqueia em ordem
+    # estável até a inscrição ser gravada para proteger a última vaga.
+    list(
+        ProgramacaoSala.objects.filter(atividades=atividade)
+        .order_by("pk")
+        .select_for_update()
+    )
+
+
+@login_required
+@permission_required("core.change_inscricao", raise_exception=True)
+@transaction.atomic
+def editar_inscricao_atividade(request, pk, inscricao_id):
+    atividades = Atividade.objects.all()
+    inscricoes = Inscricao.objects.select_related("usuario")
+    if request.method == "POST":
+        atividades = atividades.select_for_update()
+        inscricoes = inscricoes.select_for_update(of=("self",))
+    atividade = get_object_or_404(atividades, pk=pk)
+    if request.method == "POST":
+        _bloquear_programacoes(atividade)
+    inscricao = get_object_or_404(inscricoes, pk=inscricao_id, atividade=atividade)
+    dados = request.POST if request.method == "POST" else None
+    form = ParticipacaoInscricaoForm(
+        dados, atividade=atividade, inscricao=inscricao,
+    )
+    usuario = inscricao.usuario
+    user_form = educador_form = endereco_form = formacao_formset = None
+    active_profile_tab = "personal"
+    pode_editar_perfil = request.user.has_perm("core.change_educador") and (
+        request.user.has_perm("auth.change_user")
+        or can_reset_educator_password(request.user, usuario)
+    )
+    if pode_editar_perfil:
+        if request.method == "POST":
+            usuario = get_user_model().objects.select_for_update().get(pk=usuario.pk)
+        educadores = Educador.objects.filter(usuario=usuario)
+        if request.method == "POST":
+            educadores = educadores.select_for_update()
+        educador = educadores.first() or Educador(usuario=usuario)
+        user_form = ProfileUserForm(dados, instance=usuario, prefix="usuario")
+        educador_form = EducadorForm(dados, instance=educador, prefix="educador")
+        endereco = Endereco.objects.filter(educador=educador).first() or Endereco(educador=educador)
+        endereco_data = dados if dados is not None and any(
+            campo.startswith("endereco-") for campo in dados
+        ) else None
+        endereco_form = EnderecoForm(
+            endereco_data,
+            instance=endereco,
+            prefix="endereco",
+            initial={"estado": endereco.cidade.estado_id if endereco.cidade_id else None},
+        )
+        formacao_data = dados if dados is not None and any(
+            campo.startswith("formacao-") for campo in dados
+        ) else None
+        adicionando_formacao = request.method == "GET" and request.GET.get("adicionar_formacao") == "1"
+        formset_class = FormacaoFormSetWithExtra if adicionando_formacao else FormacaoFormSet
+        formacao_formset = formset_class(formacao_data, instance=educador, prefix="formacao")
+        if adicionando_formacao:
+            active_profile_tab = "education"
+
+    if request.method == "POST":
+        perfil_alterado = user_form is not None and user_form.has_changed()
+        educador_alterado = educador_form is not None and educador_form.has_changed()
+        endereco_alterado = endereco_form is not None and endereco_form.is_bound and endereco_form.has_changed()
+        formacoes_enviadas = formacao_formset is not None and formacao_formset.is_bound
+        formacoes_validas = not formacoes_enviadas or formacao_formset.is_valid()
+        if not formacoes_validas:
+            active_profile_tab = "education"
+        dados_validos = all((
+            form.is_valid(),
+            not perfil_alterado or user_form.is_valid(),
+            not educador_alterado or educador_form.is_valid(),
+            not endereco_alterado or endereco_form.is_valid(),
+            formacoes_validas,
+        ))
+    else:
+        dados_validos = False
+
+    if dados_validos:
+        if perfil_alterado:
+            usuario = user_form.save()
+        if educador_alterado or perfil_alterado or (
+            pode_editar_perfil and not educador.pk
+            and (endereco_alterado or (formacoes_enviadas and formacao_formset.has_changed()))
+        ):
+            educador.nome_completo = usuario.get_full_name()
+            educador.save()
+        if endereco_alterado:
+            endereco.educador = educador
+            endereco_form.save()
+        if formacoes_enviadas and formacao_formset.has_changed():
+            formacao_formset.save()
+        _salvar_participacao_inscricao(inscricao, form.cleaned_data)
+        messages.success(request, "Inscrição atualizada com sucesso.")
+        return redirect("atividade_inscricoes", atividade.pk)
+    return render(request, "management/inscricao_form.html", {
+        "atividade": atividade,
+        "inscricao": inscricao,
+        "form": form,
+        "user_form": user_form,
+        "educador_form": educador_form,
+        "endereco_form": endereco_form,
+        "formacao_formset": formacao_formset,
+        "active_profile_tab": active_profile_tab,
+    })
 
 
 def _salvar_trabalho(inscricao, formularios):
@@ -760,13 +877,7 @@ def inscricao_atividade(request, pk):
     """Exibe e processa a inscrição simples ou acompanhada de um trabalho."""
     atividade = _carregar_atividade(pk, bloquear=request.method == "POST")
     if request.method == "POST":
-        # Uma programação pode ser compartilhada por eventos. Bloqueia as salas
-        # em ordem estável até a inscrição ser gravada, protegendo a última vaga.
-        list(
-            ProgramacaoSala.objects.filter(atividades=atividade)
-            .order_by("pk")
-            .select_for_update()
-        )
+        _bloquear_programacoes(atividade)
     educador, _ = Educador.objects.get_or_create(usuario=request.user)
     endereco = Endereco.objects.filter(educador=educador).first() or Endereco(educador=educador)
     inscricao = Inscricao.objects.filter(atividade=atividade, usuario=request.user).first()

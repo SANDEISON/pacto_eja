@@ -553,13 +553,8 @@ CoautorFormSet = forms.inlineformset_factory(
 )
 
 
-class DadosPessoaisInscricaoForm(BootstrapFormMixin, forms.ModelForm):
-    """Coleta os dados mínimos do educador exigidos para uma inscrição."""
-    cpf = forms.CharField(
-        label="CPF",
-        max_length=14,
-        widget=forms.TextInput(attrs={"inputmode": "numeric", "placeholder": "000.000.000-00"}),
-    )
+class ParticipacaoInscricaoForm(BootstrapFormMixin, forms.Form):
+    """Valida as escolhas de participação em uma atividade."""
     modalidade_inscricao = forms.ChoiceField(
         label="Modalidade de participação",
         required=True,
@@ -580,38 +575,6 @@ class DadosPessoaisInscricaoForm(BootstrapFormMixin, forms.ModelForm):
         widget=ProgramacaoSalaCheckboxSelectMultiple,
         help_text="Selecione pelo menos uma sala da modalidade escolhida.",
     )
-    representante_estado_undime_consed = forms.TypedChoiceField(
-        label="Você é representante do Estado pela Undime ou pelo Consed?",
-        choices=(
-            ("sim", "Sim"),
-            ("nao", "Não"),
-        ),
-        coerce=lambda valor: valor == "sim",
-        empty_value=None,
-        required=True,
-        widget=forms.RadioSelect(attrs={"class": "registration-representative-options"}),
-        error_messages={"required": "Informe se você representa o Estado pela Undime ou pelo Consed."},
-    )
-
-    class Meta:
-        model = Educador
-        fields = (
-            "modalidade_inscricao",
-            "programacoes",
-            "refeicoes",
-            "nome_social",
-            "cpf",
-            "data_nascimento",
-            "genero",
-            "cor_raca",
-            "telefone",
-            "estado_civil",
-            "representante_estado_undime_consed",
-        )
-        widgets = {
-            "data_nascimento": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-            "telefone": forms.TextInput(attrs={"type": "tel", "placeholder": "(00) 00000-0000"}),
-        }
 
     def __init__(self, *args, **kwargs):
         """Adapta modalidades, refeições e programações à atividade selecionada."""
@@ -673,21 +636,6 @@ class DadosPessoaisInscricaoForm(BootstrapFormMixin, forms.ModelForm):
             self.fields["refeicoes"].initial = inscricao.refeicoes.all()
         else:
             self.fields["modalidade_inscricao"].initial = ""
-        resposta_representante = self.instance.representante_estado_undime_consed
-        if not self.is_bound and resposta_representante is not None:
-            self.initial["representante_estado_undime_consed"] = (
-                "sim" if resposta_representante else "nao"
-            )
-        for name in (
-            "cpf",
-            "data_nascimento",
-            "genero",
-            "cor_raca",
-            "telefone",
-            "estado_civil",
-        ):
-            self.fields[name].required = True
-        self.fields["data_nascimento"].input_formats = ["%Y-%m-%d"]
         self._apply_bootstrap_classes()
 
     def clean_modalidade_inscricao(self):
@@ -751,6 +699,65 @@ class DadosPessoaisInscricaoForm(BootstrapFormMixin, forms.ModelForm):
                 "A seleção de refeições está disponível somente para a modalidade presencial.",
             )
         return cleaned_data
+
+
+class DadosPessoaisInscricaoForm(ParticipacaoInscricaoForm, forms.ModelForm):
+    """Coleta os dados do educador e as escolhas da inscrição."""
+    cpf = forms.CharField(
+        label="CPF",
+        max_length=14,
+        widget=forms.TextInput(attrs={"inputmode": "numeric", "placeholder": "000.000.000-00"}),
+    )
+    representante_estado_undime_consed = forms.TypedChoiceField(
+        label="Você é representante do Estado pela Undime ou pelo Consed?",
+        choices=(
+            ("sim", "Sim"),
+            ("nao", "Não"),
+        ),
+        coerce=lambda valor: valor == "sim",
+        empty_value=None,
+        required=True,
+        widget=forms.RadioSelect(attrs={"class": "registration-representative-options"}),
+        error_messages={"required": "Informe se você representa o Estado pela Undime ou pelo Consed."},
+    )
+
+    class Meta:
+        model = Educador
+        fields = (
+            "modalidade_inscricao",
+            "programacoes",
+            "refeicoes",
+            "nome_social",
+            "cpf",
+            "data_nascimento",
+            "genero",
+            "cor_raca",
+            "telefone",
+            "estado_civil",
+            "representante_estado_undime_consed",
+        )
+        widgets = {
+            "data_nascimento": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "telefone": forms.TextInput(attrs={"type": "tel", "placeholder": "(00) 00000-0000"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        resposta_representante = self.instance.representante_estado_undime_consed
+        if not self.is_bound and resposta_representante is not None:
+            self.initial["representante_estado_undime_consed"] = (
+                "sim" if resposta_representante else "nao"
+            )
+        for name in (
+            "cpf",
+            "data_nascimento",
+            "genero",
+            "cor_raca",
+            "telefone",
+            "estado_civil",
+        ):
+            self.fields[name].required = True
+        self.fields["data_nascimento"].input_formats = ["%Y-%m-%d"]
 
     def clean_cpf(self):
         """Valida e salva o CPF sem máscara para manter o banco consistente."""

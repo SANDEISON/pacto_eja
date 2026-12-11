@@ -60,6 +60,11 @@ urlpatterns = [
     path("administracao/atividades/<int:pk>/programacoes/<int:programacao_pk>/excluir/", views.excluir_programacao_sala_atividade, name="atividade_delete_room_schedule"),
     path("administracao/atividades/<int:pk>/excluir/", views.AtividadeDeleteView.as_view(), name="atividade_delete"),
     path("administracao/atividades/<int:pk>/inscricoes/", views.InscricaoListView.as_view(), name="atividade_inscricoes"),
+    path(
+        "administracao/atividades/<int:pk>/inscricoes/<int:inscricao_id>/editar/",
+        views.editar_inscricao_atividade,
+        name="atividade_inscricao_editar",
+    ),
     path("administracao/chamadas-avaliadores/", views.ChamadaAvaliadoresListView.as_view(), name="chamada_avaliadores_list"),
     path("administracao/chamadas-avaliadores/cadastrar/", views.ChamadaAvaliadoresCreateView.as_view(), name="chamada_avaliadores_create"),
     path("administracao/chamadas-avaliadores/<int:pk>/editar/", views.ChamadaAvaliadoresUpdateView.as_view(), name="chamada_avaliadores_update"),
