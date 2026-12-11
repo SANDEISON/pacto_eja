@@ -149,6 +149,9 @@ body { font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; col
   min-height: 44px;
 }
 
+.activity-card .activity-card-body {
+  padding-block: 2rem;
+}
 .activity-card-with-image {
   background-color: #09182f;
   background-position: center;
