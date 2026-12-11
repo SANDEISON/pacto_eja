@@ -66,7 +66,8 @@ class SignInView(LoginView):
     redirect_authenticated_user = True
 
     def form_valid(self, form):
-        if form.cleaned_data["password"] == SENHA_INICIAL:
+        educador = getattr(form.get_user(), "educador", None)
+        if form.cleaned_data["password"] == SENHA_INICIAL or (educador and educador.deve_trocar_senha):
             self.request.session["alteracao_senha_obrigatoria"] = True
             self.request.session["destino_apos_alterar_senha"] = self.get_redirect_url()
         else:
@@ -91,6 +92,10 @@ class FirstAccessPasswordView(PasswordChangeView):
 
     def form_valid(self, form):
         response = super().form_valid(form)
+        educador = getattr(self.request.user, "educador", None)
+        if educador and educador.deve_trocar_senha:
+            educador.deve_trocar_senha = False
+            educador.save(update_fields=("deve_trocar_senha",))
         self.request.session.pop("alteracao_senha_obrigatoria", None)
         self.request.session.pop("destino_apos_alterar_senha", None)
         messages.success(self.request, "Sua senha foi alterada com sucesso.")

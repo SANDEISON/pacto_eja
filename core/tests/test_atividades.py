@@ -5,6 +5,7 @@ from threading import Barrier
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -1733,6 +1734,7 @@ class AtividadeManagementTests(TestCase):
                 "tipo": Atividade.Tipo.EVENTO,
                 "modalidade": Atividade.ModalidadeParticipacao.PRESENCIAL,
                 "titulo": "Encontro com refeições",
+                "senha_padrao_evento": "Encontro#Educadores2027",
                 "descricao": "Atividade de dois dias.",
                 "arquivo_programacao": SimpleUploadedFile("programacao.txt", b"08:00 Abertura"),
                 "local": "Centro de convenções",
@@ -1761,6 +1763,10 @@ class AtividadeManagementTests(TestCase):
 
         self.assertRedirects(response, reverse("atividade_list"))
         atividade = Atividade.objects.get(titulo="Encontro com refeições")
+        self.assertTrue(check_password("Encontro#Educadores2027", atividade.senha_padrao_evento))
+        edit = self.client.get(reverse("atividade_update", args=[atividade.pk]))
+        self.assertContains(edit, 'name="senha_padrao_evento"')
+        self.assertNotContains(edit, atividade.senha_padrao_evento)
         self.assertEqual(atividade.link, "https://example.com/encontro-refeicoes")
         self.assertEqual(atividade.refeicoes.count(), 2)
         self.assertTrue(

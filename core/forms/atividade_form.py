@@ -1,5 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import make_password
+from django.contrib.auth.password_validation import validate_password
 from django.db.models import Case, Count, IntegerField, Value, When
 from django.utils.html import format_html
 from django.utils import timezone
@@ -85,6 +87,19 @@ class ProgramacaoSalaMultipleChoiceField(forms.ModelMultipleChoiceField):
 
 class AtividadeForm(BootstrapFormMixin, forms.ModelForm):
     """Formulário administrativo para configurar uma atividade e seus prazos."""
+    senha_padrao_evento = forms.CharField(
+        label="Senha padrão do evento", required=False, strip=False, max_length=128,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        validators=[validate_password],
+        help_text="Senha temporária para redefinir o acesso dos educadores. Use pelo menos 8 caracteres.",
+    )
+
+    def save(self, commit=True):
+        senha = self.cleaned_data.get("senha_padrao_evento")
+        if senha:
+            self.instance.senha_padrao_evento = make_password(senha)
+        return super().save(commit=commit)
+
     class Meta:
         model = Atividade
         fields = (
@@ -109,6 +124,8 @@ class AtividadeForm(BootstrapFormMixin, forms.ModelForm):
         """Configura formatos HTML5 e textos de ajuda exibidos na administração."""
         super().__init__(*args, **kwargs)
         self.fields["data_inicio"].label = "Inicio do evento"
+        if self.instance.senha_padrao_evento:
+            self.fields["senha_padrao_evento"].help_text = "Senha configurada. Deixe em branco para mantê-la."
         self.fields["imagem"].widget.template_name = "core/widgets/imagem_atividade.html"
         self.fields["data_fim"].label = "Termino do evento"
         self.fields["endereco"].help_text = "Informe o nome do local ou o endereço como texto."

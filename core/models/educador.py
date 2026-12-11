@@ -4,6 +4,7 @@ from django.db import models
 
 from ..validators import validate_birth_date, validate_cpf
 class Educador(models.Model):
+    deve_trocar_senha = models.BooleanField(default=False, editable=False)
     usuario = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,

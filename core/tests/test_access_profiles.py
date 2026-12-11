@@ -4,7 +4,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.constants import SENHA_INICIAL
+from django.contrib.auth.hashers import make_password
 from core.models import Atividade, Credenciamento, Inscricao, ProgramacaoSala, Sala, TematicaSala
 
 
@@ -55,6 +55,7 @@ class AccessProfileTests(TestCase):
         educator = self.users["Educador"].educador
         now = timezone.now()
         activity = Atividade.objects.create(
+            senha_padrao_evento=make_password("Evento#2027"),
             titulo="Evento de formação",
             data_inicio=now,
             data_fim=now,
@@ -72,9 +73,9 @@ class AccessProfileTests(TestCase):
         edit_response = self.client.get(edit_url)
         self.assertEqual(edit_response.status_code, 200)
         self.assertNotIn("usuario", edit_response.context["form"].fields)
-        self.assertRedirects(self.client.post(reset_url), reverse("educator_model_list"))
+        self.assertRedirects(self.client.post(reset_url, {"evento": activity.pk}), reverse("educator_model_list"))
         educator.usuario.refresh_from_db()
-        self.assertTrue(educator.usuario.check_password(SENHA_INICIAL))
+        self.assertTrue(educator.usuario.check_password("Evento#2027"))
         admin_educator = self.users["Administrador"].educador
         self.assertEqual(
             self.client.post(reverse("educator_password_reset", args=[admin_educator.pk])).status_code,

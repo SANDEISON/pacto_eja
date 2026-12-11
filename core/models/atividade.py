@@ -35,6 +35,12 @@ class Atividade(models.Model):
     vagas = models.PositiveIntegerField("vagas presenciais", default=0, help_text="Limite de inscrições presenciais no evento. Zero significa sem vagas.")
     vagas_online = models.PositiveIntegerField("vagas on-line", default=0, help_text="Limite de inscrições on-line no evento. Zero significa sem vagas.")
     titulo = models.CharField("título", max_length=180)
+    senha_padrao_evento = models.CharField(max_length=128, blank=True, editable=False)
+
+    @classmethod
+    def eventos_para_redefinicao(cls):
+        return cls.objects.filter(tipo=cls.Tipo.EVENTO)
+
     imagem = models.ImageField(
         "imagem do evento", upload_to="atividades/imagens/", blank=True,
         help_text="Exibida no card do painel. Recomenda-se uma imagem horizontal em 16:9.",

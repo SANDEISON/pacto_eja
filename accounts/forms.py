@@ -16,7 +16,7 @@ class FirstAccessPasswordForm(SetPasswordForm):
 
     def clean_new_password1(self):
         password = self.cleaned_data["new_password1"]
-        if password == SENHA_INICIAL:
+        if password == SENHA_INICIAL or self.user.check_password(password):
             raise forms.ValidationError("Escolha uma senha diferente da senha inicial.")
         return password
 

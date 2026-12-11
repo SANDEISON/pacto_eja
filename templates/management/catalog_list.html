@@ -50,12 +50,11 @@
             <td class="text-end text-nowrap">
               {% if can_change %}<a class="btn btn-sm btn-outline-primary" href="{% url 'catalog_update' catalog_key row.object.pk %}" title="Editar {{ row.object }}"><i class="bi bi-pencil"></i><span class="visually-hidden">Editar</span></a>{% endif %}
               {% if row.can_reset_password %}
-                <form method="post" action="{% url 'educator_password_reset' row.object.pk %}" class="d-inline">
-                  {% csrf_token %}
-                  <button class="btn btn-sm btn-outline-warning" type="submit" title="Redefinir senha de {{ row.object }}">
+                  <button class="btn btn-sm btn-outline-warning" type="button" title="Redefinir senha de {{ row.object }}"
+                          data-bs-toggle="modal" data-bs-target="#reset-educador"
+                          data-educador="{{ row.object }}" data-url="{% url 'educator_password_reset' row.object.pk %}">
                     <i class="bi bi-key" aria-hidden="true"></i> Redefinir senha
                   </button>
-                </form>
               {% endif %}
               {% if can_delete %}<a class="btn btn-sm btn-outline-danger" href="{% url 'catalog_delete' catalog_key row.object.pk %}" title="Excluir {{ row.object }}"><i class="bi bi-trash"></i><span class="visually-hidden">Excluir</span></a>{% endif %}
             </td>
@@ -67,4 +66,47 @@
     {% include "management/_pagination.html" %}
   </section>
 </div>
+{% if catalog_key == "cadastros-educadores" and perms.core.change_educador %}
+<div class="modal fade" id="reset-educador" tabindex="-1" aria-labelledby="reset-titulo" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" class="modal-content">
+      {% csrf_token %}
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="reset-titulo">Redefinir senha</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body">
+        <p>Educador: <strong id="reset-nome"></strong></p>
+        {% if eventos_senha %}
+          <label class="form-label" for="reset-evento">Evento</label>
+          <select class="form-select" name="evento" id="reset-evento" required>
+            <option value="">Selecione o evento</option>
+            {% for evento in eventos_senha %}
+              <option value="{{ evento.pk }}"{% if not evento.tem_senha %} disabled{% endif %}>{{ evento.titulo }} — {{ evento.data_inicio|date:"d/m/Y" }}{% if not evento.ativo %} (inativo){% endif %}{% if not evento.tem_senha %} — sem senha configurada{% endif %}</option>
+            {% endfor %}
+          </select>
+        {% endif %}
+        {% if pode_redefinir %}
+          <p class="form-text">O educador entrará com a senha padrão do evento e deverá criar uma nova senha no primeiro acesso.</p>
+        {% else %}
+          <p>Nenhum evento tem senha configurada. Preencha “Senha padrão do evento” na edição da atividade.</p>
+          {% if perms.core.change_atividade %}<a href="{% url 'atividade_list' %}">Gerenciar atividades</a>{% endif %}
+        {% endif %}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        {% if pode_redefinir %}<button type="submit" class="btn btn-primary">Redefinir senha</button>{% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+  document.getElementById('reset-educador').addEventListener('show.bs.modal', function (event) {
+    const form = this.querySelector('form');
+    form.reset();
+    form.action = event.relatedTarget.dataset.url;
+    this.querySelector('#reset-nome').textContent = event.relatedTarget.dataset.educador;
+  });
+</script>
+{% endif %}
 {% endblock %}

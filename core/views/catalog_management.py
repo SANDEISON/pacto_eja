@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Q
 from django.db.models.deletion import ProtectedError
 from django.forms import modelform_factory
 from django.http import Http404, HttpResponseBadRequest, HttpResponseRedirect
@@ -15,6 +16,7 @@ from ..access_profiles import can_change_educator_groups, can_reset_educator_pas
 from ..forms import ProgramacaoSalaInlineForm, SalaProgramacaoFormSet
 from ..forms.user_name_choice_field import UserNameChoiceField
 from ..models import (
+    Atividade,
     Cidade,
     CorRaca,
     CursoCertificado,
@@ -315,6 +317,14 @@ class CatalogListView(CatalogMixin, SearchableListMixin, ListView):
         ]
         if self.catalog_key == "cadastros-educadores":
             context["table_columns"].append("Perfis de acesso")
+            if self.request.user.has_perm("core.change_educador"):
+                eventos = list(
+                    Atividade.eventos_para_redefinicao()
+                    .values("pk", "titulo", "data_inicio", "ativo", tem_senha=~Q(senha_padrao_evento=""))
+                    .order_by("-data_inicio", "titulo")
+                )
+                context["eventos_senha"] = eventos
+                context["pode_redefinir"] = any(evento["tem_senha"] for evento in eventos)
             access_options = None
             for row in context["table_rows"]:
                 usuario = row["object"].usuario
