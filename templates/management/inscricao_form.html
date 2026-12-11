@@ -30,10 +30,15 @@
       <div class="row g-3">
         {% include "management/_field.html" with field=form.modalidade_inscricao column="col-12 col-md-6" %}
         {% if form.programacoes.field.queryset %}
-          {% include "management/_field.html" with field=form.programacoes column="col-12" %}
+          <div class="col-12" data-programacoes>
+            {% include "management/_field.html" with field=form.programacoes %}
+            <p class="form-text mb-0" role="status" data-sem-programacoes hidden>Nenhuma programação disponível para esta modalidade.</p>
+          </div>
         {% endif %}
         {% if form.refeicoes.field.queryset %}
-          {% include "management/_field.html" with field=form.refeicoes column="col-12" %}
+          <div class="col-12" data-refeicoes>
+            {% include "management/_field.html" with field=form.refeicoes %}
+          </div>
         {% endif %}
       </div>
       <div class="d-flex gap-2 mt-3">
@@ -47,4 +52,36 @@
 
 {% block page_js %}
   {% if educador_form %}{% include "profile/_profile_tabs_script.html" %}{% endif %}
+  <script>
+    (() => {
+      const form = document.getElementById("profile-form");
+      const modalidade = form.elements.namedItem("modalidade_inscricao");
+      const programas = form.querySelector("[data-programacoes]");
+      const refeicoes = form.querySelector("[data-refeicoes]");
+      const opcoes = form.querySelectorAll("[data-programacoes] input[data-modalidade], [data-refeicoes] input[type=checkbox]");
+      const bloqueadas = new Set([...opcoes].filter(opcao => opcao.disabled));
+
+      function filtrarModalidade() {
+        const valor = modalidade.value;
+        let quantidade = 0;
+        for (const opcao of opcoes) {
+          const visivel = (opcao.dataset.modalidade || "presencial") === valor;
+          opcao.disabled = !visivel || bloqueadas.has(opcao);
+          if (opcao.dataset.modalidade) {
+            opcao.closest("div").hidden = !visivel;
+            if (visivel) quantidade++;
+          }
+        }
+        if (programas) {
+          programas.hidden = !valor;
+          programas.querySelector("[data-sem-programacoes]").hidden = quantidade > 0;
+          programas.querySelector(".form-text:not([data-sem-programacoes])").hidden = !quantidade;
+        }
+        if (refeicoes) refeicoes.hidden = valor !== "presencial";
+      }
+
+      modalidade.addEventListener("change", filtrarModalidade);
+      filtrarModalidade();
+    })();
+  </script>
 {% endblock %}
