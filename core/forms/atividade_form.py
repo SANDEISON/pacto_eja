@@ -105,7 +105,7 @@ class AtividadeForm(BootstrapFormMixin, forms.ModelForm):
         fields = (
             "tipo", "modalidade", "vagas", "vagas_online", "titulo", "descricao", "endereco", "local", "link", "data_inicio", "data_fim",
             "inscricoes_inicio", "inscricoes_fim", "permite_submissao", "permite_refeicoes",
-            "modelo_submissao", "submissoes_fim", "ativo", "imagem", "logo", "arquivo_programacao",
+            "formulario_inscricao", "formulario_submissao", "formulario_avaliacao", "ativo", "imagem", "logo", "arquivo_programacao",
         )
         widgets = {
             "arquivo_programacao": forms.FileInput(),
@@ -123,6 +123,9 @@ class AtividadeForm(BootstrapFormMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         """Configura formatos HTML5 e textos de ajuda exibidos na administração."""
         super().__init__(*args, **kwargs)
+        from formularios.models import VersaoFormulario
+        for tipo in ("inscricao", "submissao", "avaliacao"):
+            self.fields[f"formulario_{tipo}"].queryset = VersaoFormulario.objects.filter(publicada=True, formulario__tipo=tipo).select_related("formulario")
         self.fields["data_inicio"].label = "Inicio do evento"
         if self.instance.senha_padrao_evento:
             self.fields["senha_padrao_evento"].help_text = "Senha configurada. Deixe em branco para mantê-la."
@@ -132,7 +135,7 @@ class AtividadeForm(BootstrapFormMixin, forms.ModelForm):
         self.fields["endereco"].help_text = "Informe o nome do local ou o endereço como texto."
         self.fields["local"].help_text = "Cole o link do local do evento no Google Maps."
         self.fields["link"].help_text = "Use este campo para informar o acesso ao evento on-line."
-        for name in ("data_inicio", "data_fim", "inscricoes_inicio", "inscricoes_fim", "submissoes_fim"):
+        for name in ("data_inicio", "data_fim", "inscricoes_inicio", "inscricoes_fim"):
             self.fields[name].input_formats = ["%Y-%m-%dT%H:%M"]
         self._apply_bootstrap_classes()
 
@@ -602,6 +605,12 @@ class ParticipacaoInscricaoForm(BootstrapFormMixin, forms.Form):
         super().__init__(*args, **kwargs)
         self._atividade = atividade
         self._inscricao_id = inscricao.pk if inscricao else None
+        import json
+        vagas_modalidades = {
+            m: atividade.vagas_por_modalidade(m, self._inscricao_id)
+            for m, _ in atividade.modalidades_disponiveis
+        }
+        self.fields["modalidade_inscricao"].widget.attrs["data-vagas-modalidades"] = json.dumps(vagas_modalidades)
         self.modalidades_lotadas = [
             m for m, _ in atividade.modalidades_disponiveis
             if atividade.vagas_por_modalidade(m, self._inscricao_id) <= 0
@@ -783,3 +792,17 @@ class DadosPessoaisInscricaoForm(ParticipacaoInscricaoForm, forms.ModelForm):
         digits = somente_digitos(self.cleaned_data["cpf"])
         validate_cpf(digits)
         return digits
+
+
+class TrabalhoTermosForm(BootstrapFormMixin, forms.ModelForm):
+    """Valida somente os termos fixos; o conteúdo pertence ao formulário dinâmico."""
+    class Meta:
+        model = Trabalho
+        fields = ("aceitou_termo_relato", "aceitou_originalidade")
+
+    def __init__(self, *args, required=True, modelo_submissao=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.modelo_submissao = modelo_submissao
+        for field in self.fields.values():
+            field.required = required
+        self._apply_bootstrap_classes()

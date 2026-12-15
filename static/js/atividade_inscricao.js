@@ -13,6 +13,7 @@
   const searchResults = document.getElementById("coauthor-results");
   const steps = [...form.querySelectorAll("[data-registration-step]")];
   const personalDataStep = form.querySelector('[data-registration-step="pessoal"]');
+  const customStep = form.querySelector('[data-registration-step="formulario"]');
   const modalityStep = form.querySelector('[data-registration-step="modalidade"]');
   const modalitySelect = document.getElementById("id_dados-modalidade_inscricao");
   const mealsSection = form.querySelector("[data-registration-meals]");
@@ -63,7 +64,7 @@
     });
     if (continueButton) continueButton.hidden = stepName !== "pessoal";
     if (modalityContinueButton) {
-      modalityContinueButton.hidden = stepName !== "modalidade" || !canSubmitWork;
+      modalityContinueButton.hidden = !((stepName === "modalidade" && canSubmitWork) || stepName === "formulario");
     }
     if (backButton) backButton.hidden = stepName === "pessoal";
     if (finishButton) finishButton.hidden = true;
@@ -75,6 +76,13 @@
     }
     if (stepName === "decisao") workChoiceStep?.focus({ preventScroll: true });
     if (currentStepInput) currentStepInput.value = stepName;
+  }
+
+  function customIsValid() {
+    if (!customStep) return true;
+    const invalid = [...customStep.querySelectorAll("input, select, textarea")].find(field => !field.disabled && !field.closest(".dynamic-block[hidden]") && !field.checkValidity());
+    if (!invalid) return true;
+    invalid.reportValidity(); invalid.focus(); return false;
   }
 
   function personalDataIsValid() {
@@ -96,13 +104,24 @@
   }
 
   function modalityIsFull(modality = modalitySelect?.value) {
-    return Boolean(modality) && (modalitySelect?.dataset.modalidadesLotadas || "").split(",").includes(modality);
+    if (!modality) return false;
+    try {
+      const vagas = JSON.parse(modalitySelect?.dataset.vagasModalidades || "{}");
+      if (Object.prototype.hasOwnProperty.call(vagas, modality)) return Number(vagas[modality]) <= 0;
+    } catch (_) { /* Compatibility with pages rendered before the update. */ }
+    return (modalitySelect?.dataset.modalidadesLotadas || "").split(",").includes(modality);
   }
 
   function updateModalityAvailability() {
     const full = modalityIsFull();
     const message = form.querySelector("[data-registration-modality-full]");
-    if (message) message.hidden = !full;
+    if (message) {
+      message.hidden = !full;
+      message.classList.toggle("d-none", !full);
+      message.textContent = full
+        ? `A quantidade de vagas para a modalidade ${modalitySelect.value === "online" ? "on-line" : "presencial"} foi atingida.`
+        : "";
+    }
     return full;
   }
 
@@ -610,14 +629,20 @@
 
   continueButton?.addEventListener("click", () => {
     if (!personalDataIsValid()) return;
-    showStep("modalidade");
+    showStep(customStep ? "formulario" : "modalidade");
   });
   modalityContinueButton?.addEventListener("click", () => {
-    if (!modalityIsValid()) return;
-    showStep("decisao");
+    const current = steps.find(step => !step.hidden)?.dataset.registrationStep;
+    if (current === "modalidade") {
+      if (!modalityIsValid()) return;
+      showStep("decisao");
+    } else if (current === "formulario" && customIsValid()) showStep("modalidade");
   });
   form.addEventListener("submit", (event) => {
     const action = event.submitter?.value;
+    if (["inscrever", "atualizar", "submeter"].includes(action) && customStep && !customIsValid()) {
+      event.preventDefault(); showStep("formulario"); customIsValid(); return;
+    }
     if (!["inscrever", "atualizar"].includes(action)) return;
     if (modalityIsValid()) return;
     event.preventDefault();
@@ -632,10 +657,15 @@
     const currentStep = steps.find((step) => !step.hidden)?.dataset.registrationStep;
     if (currentStep === "trabalho") showStep("decisao");
     else if (currentStep === "decisao") showStep("modalidade");
+    else if (currentStep === "modalidade") showStep(customStep ? "formulario" : "pessoal");
+    else if (currentStep === "formulario") showStep("pessoal");
     else showStep("pessoal");
   });
   addressStateSelect?.addEventListener("change", loadAddressCities);
   modalitySelect?.addEventListener("change", () => {
+    // Errors rendered after a rejected POST belong to the previous selection.
+    modalitySelect.closest(".registration-modality-choice")?.querySelectorAll(".invalid-feedback").forEach(error => error.remove());
+    updateModalityAvailability();
     programsSection?.querySelectorAll('[name="dados-programacoes"]:checked').forEach((field) => {
       if (field.dataset.modalidade !== modalitySelect.value) field.checked = false;
     });
@@ -717,7 +747,7 @@
     const initialStep = location.hash === "#trabalho-pane"
       ? "trabalho"
       : (form.dataset.initialStep || "pessoal");
-    showStep(initialStep);
+    showStep(initialStep === "formulario" && !customStep ? "modalidade" : initialStep);
     formationList?.querySelectorAll("[data-formation-row]:not([hidden])").forEach(
       (row) => requireFormationFields(row, true),
     );

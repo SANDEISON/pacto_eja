@@ -1,3 +1,5 @@
+from core.forms.atividade_form import TrabalhoTermosForm
+from formularios.forms import formulario_para
 from dataclasses import dataclass
 
 from django.contrib import messages
@@ -519,7 +521,7 @@ class InscricaoListView(ManagementPermissionMixin, InscricaoRelatoriosMixin, Sea
 ACOES_INSCRICAO = {"inscrever", "atualizar", "submeter", "salvar_rascunho"}
 PREFIXOS_RASCUNHO = (
     "usuario-", "dados-", "endereco-", "formacao-", "trabalho-", "coautor-",
-    "municipio-", "evidencia-",
+    "municipio-", "evidencia-", "din-inscricao-", "din-submissao-",
 )
 
 
@@ -535,6 +537,8 @@ class FormulariosInscricao:
     coautores: object
     municipios: object
     evidencias: object
+    dinamico_inscricao: object = None
+    dinamico_submissao: object = None
 
     def validar(self, acao):
         """Valida o perfil e inclui os formulários de trabalho somente na submissão."""
@@ -546,15 +550,12 @@ class FormulariosInscricao:
                 not self.formacoes.is_bound or self.formacoes.is_valid(),
             ]
         )
+        perfil_valido = all([perfil_valido, self.dinamico_inscricao.is_valid()])
         if acao != "submeter":
             return perfil_valido
 
-        trabalho_valido = all(
-            [self.trabalho.is_valid(), self.coautores.is_valid(), self.evidencias.is_valid()]
-        )
-        if self.trabalho.modelo_submissao == Atividade.ModeloSubmissao.RELATO_EXPERIENCIA:
-            trabalho_valido = all([self.municipios.is_valid(), trabalho_valido])
-        return perfil_valido and trabalho_valido
+        return all([perfil_valido, self.trabalho.is_valid(), self.coautores.is_valid(),
+                    self.dinamico_submissao.is_valid()])
 
     def perfil_sem_erros(self):
         """Informa se os erros atuais permitem direcionar o usuário à etapa seguinte."""
@@ -574,6 +575,8 @@ class FormulariosInscricao:
     def contexto_template(self):
         """Converte os nomes internos descritivos nas chaves esperadas pelo template."""
         return {
+            "dinamico_inscricao": self.dinamico_inscricao,
+            "dinamico_submissao": self.dinamico_submissao,
             "user_form": self.usuario,
             "dados_form": self.dados_pessoais,
             "endereco_form": self.endereco,
@@ -617,7 +620,7 @@ def _criar_formularios_inscricao(request, atividade, inscricao, educador, endere
         prefix="formacao",
         require_one=True,
     )
-    formulario_trabalho = TrabalhoForm(
+    formulario_trabalho = TrabalhoTermosForm(
         request.POST if enviando_trabalho else None,
         request.FILES if enviando_trabalho else None,
         instance=trabalho or Trabalho(),
@@ -649,6 +652,8 @@ def _criar_formularios_inscricao(request, atividade, inscricao, educador, endere
         prefix="evidencia",
     )
     return FormulariosInscricao(
+        dinamico_inscricao=formulario_para(inscricao, atividade.formulario_inscricao, dados_post, request.FILES or None, prefix="din-inscricao"),
+        dinamico_submissao=formulario_para(trabalho, atividade.formulario_submissao, request.POST if enviando_trabalho else None, request.FILES if enviando_trabalho else None, prefix="din-submissao"),
         usuario=formulario_usuario,
         dados_pessoais=formulario_dados,
         endereco=formulario_endereco,
@@ -855,22 +860,29 @@ def editar_inscricao_atividade(request, pk, inscricao_id):
 
 def _salvar_trabalho(inscricao, formularios):
     """Vincula o trabalho à inscrição antes de persistir sua autoria ordenada."""
+    dinamico = formularios.dinamico_submissao
     trabalho = formularios.trabalho.save(commit=False)
     trabalho.inscricao = inscricao
+    import unicodedata
+    titulo = None
+    for nome in dinamico.fields:
+        if nome not in dinamico.ativos:
+            continue
+        item = dinamico.mapa[nome]
+        rotulo = unicodedata.normalize("NFKD", item["titulo"]).encode("ascii", "ignore").decode().lower()
+        valor = dinamico.cleaned_data.get(nome)
+        if item["tipo"] == "texto_curto" and "titulo" in rotulo and isinstance(valor, str) and valor.strip():
+            titulo = valor.strip()[:200]
+            break
+    trabalho.titulo = titulo or trabalho.titulo or f"Submissão de {inscricao.usuario.get_full_name() or inscricao.usuario.username}"[:200]
+    if dinamico.versao:
+        trabalho.resposta_formulario = dinamico.salvar(inscricao.usuario)
     trabalho.versao_termos = Trabalho.VERSAO_ATUAL_TERMOS
     trabalho.termos_aceitos_em = timezone.now()
+    trabalho.aceitou_termo_cessao = trabalho.aceitou_termo_relato
     trabalho.save()
     formularios.coautores.instance = trabalho
     formularios.coautores.save()
-    formularios.evidencias.instance = trabalho
-    formularios.evidencias.save()
-    if formularios.trabalho.modelo_submissao == Atividade.ModeloSubmissao.RELATO_EXPERIENCIA:
-        formularios.municipios.instance = trabalho
-        formularios.municipios.save()
-        trabalho.n_participantes = sum(
-            item.participantes for item in trabalho.municipios.all()
-        )
-        trabalho.save(update_fields=("n_participantes",))
 
 
 @login_required
@@ -932,6 +944,9 @@ def inscricao_atividade(request, pk):
         elif formularios_validos:
             inscricao, inscricao_criada = _salvar_inscricao(atividade, formularios)
 
+            if formularios.dinamico_inscricao.versao:
+                inscricao.resposta_formulario = formularios.dinamico_inscricao.salvar(request.user)
+                inscricao.save(update_fields=["resposta_formulario"])
             if acao == "submeter":
                 _salvar_trabalho(inscricao, formularios)
                 messages.success(request, "Inscrição finalizada e trabalho submetido com sucesso.")
@@ -954,6 +969,11 @@ def inscricao_atividade(request, pk):
         & set(formularios.dados_pessoais.errors)
         and perfil_sem_erros
     ):
+        active_tab = "modalidade"
+
+    if request.method == "POST" and formularios.dinamico_inscricao.errors and perfil_sem_erros and not formularios.dados_pessoais.errors:
+        active_tab = "formulario"
+    if active_tab == "formulario" and not formularios.dinamico_inscricao.versao:
         active_tab = "modalidade"
 
     return render(

@@ -1,3 +1,4 @@
+from formularios.forms import formulario_para
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -83,6 +84,7 @@ def minhas_avaliacoes(request):
 
 
 @login_required
+@transaction.atomic
 def preencher_avaliacao(request, pk):
     """Permite salvar rascunho e concluir o parecer de uma designação própria."""
     designacao = get_object_or_404(
@@ -95,6 +97,13 @@ def preencher_avaliacao(request, pk):
     finalizada = avaliacao.status == Avaliacao.Status.CONCLUIDA
     fora_do_prazo = prazo < timezone.now()
 
+    submissao_dinamica = formulario_para(designacao.trabalho, None, prefix="submissao-consulta")
+    for campo in submissao_dinamica.fields.values():
+        campo.disabled = True
+    versao = designacao.trabalho.inscricao.atividade.formulario_avaliacao
+    dinamico = formulario_para(avaliacao, versao, request.POST if request.method == "POST" else None,
+                              request.FILES if request.method == "POST" else None,
+                              prefix="din-avaliacao", finalizar=request.POST.get("acao") == "concluir")
     if request.method == "POST":
         if finalizada:
             messages.info(request, "Esta avaliação já foi concluída e está disponível somente para consulta.")
@@ -103,11 +112,13 @@ def preencher_avaliacao(request, pk):
             messages.error(request, "O prazo desta avaliação foi encerrado. Procure a coordenação do evento.")
             return redirect("minhas_avaliacoes")
         finalizar = request.POST.get("acao") == "concluir"
-        form = AvaliacaoForm(request.POST, instance=avaliacao, finalizar=finalizar)
-        if form.is_valid():
+        form = AvaliacaoForm(request.POST, instance=avaliacao, finalizar=finalizar and not dinamico.versao)
+        if all([form.is_valid(), dinamico.is_valid()]):
             avaliacao = form.save(commit=False)
             avaliacao.status = Avaliacao.Status.CONCLUIDA if finalizar else Avaliacao.Status.RASCUNHO
             avaliacao.concluida_em = timezone.now() if finalizar else None
+            if dinamico.versao:
+                avaliacao.resposta_formulario = dinamico.salvar(request.user)
             avaliacao.save()
             messages.success(request, "Avaliação concluída com sucesso." if finalizar else "Rascunho salvo.")
             if finalizar:
@@ -116,12 +127,12 @@ def preencher_avaliacao(request, pk):
     else:
         form = AvaliacaoForm(instance=avaliacao)
     if finalizada or fora_do_prazo:
-        for field in form.fields.values():
+        for field in list(form.fields.values()) + list(dinamico.fields.values()):
             field.disabled = True
     return render(
         request,
         "avaliadores/avaliacao_form.html",
-        {"designacao": designacao, "avaliacao": avaliacao, "form": form, "prazo": prazo,
+        {"submissao_dinamica": submissao_dinamica, "dinamico": dinamico, "designacao": designacao, "avaliacao": avaliacao, "form": form, "prazo": prazo,
          "finalizada": finalizada, "fora_do_prazo": fora_do_prazo},
     )
 
@@ -294,4 +305,7 @@ def consultar_avaliacao_management(request, pk):
         ),
         pk=pk,
     )
-    return render(request, "management/avaliacao_detail.html", {"avaliacao": avaliacao})
+    dinamico = formulario_para(avaliacao, None, prefix="consulta")
+    for campo in dinamico.fields.values():
+        campo.disabled = True
+    return render(request, "management/avaliacao_detail.html", {"avaliacao": avaliacao, "dinamico": dinamico})

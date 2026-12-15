@@ -18,6 +18,7 @@
     <a href="#acesso">Local e acesso</a>
     <a href="#datas">Datas e vagas</a>
     <a href="#arquivos">Arquivos</a>
+    <a href="#formulario-inscricao">Formulário de inscrição</a>
     <a href="#salas">Salas</a>
     <a href="#refeicoes">Refeições</a>
     <a href="#submissao">Submissão</a>
@@ -77,6 +78,15 @@
     {% endif %}
     </div>
   </section>
+  <section class="form-section" id="formulario-inscricao">
+    <div class="section-heading">
+      <span><i class="bi bi-ui-checks" aria-hidden="true"></i></span>
+      <h2>Formulário de inscrição</h2>
+    </div>
+    <div class="row g-3">
+      {% include "management/_field.html" with field=form.formulario_inscricao column="col-12" %}
+    </div>
+  </section>
   <section class="form-section" id="salas"><div class="section-heading activity-programs-heading"><span><i class="bi bi-calendar2-week"></i></span><div><h2>Programações disponíveis</h2><p>Defina quais salas e horários poderão ser escolhidos pelos participantes desta atividade.</p></div>{% if can_add_activity_room %}<button class="btn btn-outline-primary ms-auto" type="button" data-bs-toggle="modal" data-bs-target="#activity-room-modal"><i class="bi bi-plus-lg"></i> Adicionar sala e programação</button>{% elif can_create_activity_room and not object %}<button class="btn btn-outline-primary ms-auto" type="button" disabled title="Salve a atividade antes de adicionar uma sala"><i class="bi bi-plus-lg"></i> Adicionar sala e programação</button>{% endif %}</div><div class="row g-3">
     <div class="col-12"><div class="alert alert-success mb-0" data-activity-room-success hidden></div></div>
     <div class="col-12"><div class="activity-linked-heading"><h3>Salas e programações vinculadas</h3><p>Confira as salas e os horários que já fazem parte desta atividade.</p></div>{% regroup programacoes_vinculadas by sala as salas_vinculadas %}<div class="activity-linked-rooms" data-activity-linked-rooms data-can-add="{{ can_add_room_schedule|yesno:'true,false' }}" data-can-edit="{{ can_change_room_schedule|yesno:'true,false' }}" data-can-delete="{{ can_delete_room_schedule|yesno:'true,false' }}">{% for sala in salas_vinculadas %}{% include "management/_activity_linked_room.html" with sala=sala %}{% endfor %}<div class="activity-linked-empty" data-activity-linked-empty{% if salas_vinculadas %} hidden{% endif %}><i class="bi bi-calendar2-x"></i><span>Nenhuma sala ou programação vinculada a esta atividade.</span></div></div></div>
@@ -98,10 +108,12 @@
     </div>
     <div class="row g-3">
       {% include "management/_field.html" with field=form.permite_submissao column="col-12" %}
-      {% include "management/_field.html" with field=form.modelo_submissao column="col-12 col-md-6" %}
-      {% include "management/_field.html" with field=form.submissoes_fim column="col-12 col-md-6" %}
+      {% include "management/_field.html" with field=form.formulario_submissao column="col-12 col-md-6" %}
+      {% include "management/_field.html" with field=form.formulario_avaliacao column="col-12 col-md-6" %}
     </div>
   </section>
+
+
   <footer class="form-actions"><a class="btn btn-light" href="{% url 'atividade_list' %}">Cancelar</a><button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i> Salvar atividade</button></footer>
 </form></div>
 {% if can_add_activity_room %}
