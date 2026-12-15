@@ -92,6 +92,7 @@ def management_access(request):
         and any(
             user.has_perm(permission)
             for permission in (
+                "core.change_atividade",
                 "auth.view_user",
                 "auth.view_group",
                 "core.view_cidade",
@@ -115,3 +116,9 @@ def management_access(request):
             )
         )
     )
+
+
+def forms_management_access(request):
+    """Usa a mesma permissão exigida pelo construtor de formulários."""
+    user = getattr(request, "user", None)
+    return bool(user and user.is_authenticated and user.has_perm("core.change_atividade"))

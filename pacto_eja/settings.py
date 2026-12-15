@@ -5,6 +5,7 @@ from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 from core.menu import (
+    forms_management_access,
     activity_management_access,
     evaluator_opportunities_access,
     evaluator_portal_access,
@@ -59,6 +60,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "accounts",
     "core",
+    "formularios",
 ]
 
 MIDDLEWARE = [
@@ -214,6 +216,7 @@ ADMINLTE = {
             "icon": "bi bi-briefcase-fill",
             "can": management_access,
             "submenu": [
+                {"text": "Formulários", "route": "formularios_lista", "icon": "bi bi-ui-checks", "can": forms_management_access},
                 # {"text": "Usuários", "route": "user_list", "icon": "bi bi-people", "can": "auth.view_user"},
                 {"text": "Perfis de acesso", "route": "group_list", "icon": "bi bi-collection", "can": "auth.view_group"},
                 {"text": "Cidades", "route": "city_list", "icon": "bi bi-buildings", "can": "core.view_cidade"},
