@@ -725,6 +725,8 @@ def _salvar_participacao_inscricao(inscricao, dados, foi_criada=False):
     programacoes.extend(
         inscricao.programacoes.filter(publica=True, modalidade__in=[modalidade, Inscricao.Modalidade.ONLINE])
     )
+    if modalidade == Inscricao.Modalidade.PRESENCIAL and not inscricao.atividade.permite_refeicoes:
+        refeicoes = inscricao.refeicoes.all()
     refeicoes = list(refeicoes)
     selecoes_alteradas = (
         set(inscricao.refeicoes.values_list("pk", flat=True)) != {r.pk for r in refeicoes}

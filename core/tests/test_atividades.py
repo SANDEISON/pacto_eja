@@ -749,7 +749,25 @@ class AtividadeFlowTests(TestCase):
         self.assertEqual(response.context["active_tab"], "modalidade")
         self.assertFalse(Inscricao.objects.filter(atividade=self.atividade).exists())
 
+    def test_disabled_meals_hidden_and_rejected(self):
+        refeicao = Refeicao.objects.create(
+            atividade=self.atividade,
+            tipo=Refeicao.Tipo.ALMOCO,
+            data=timezone.localdate(self.atividade.data_inicio),
+            horario="12:00",
+        )
+        url = reverse("atividade_inscricao", args=[self.atividade.pk])
+        self.assertNotContains(self.client.get(url), "Escolha as refeições")
+        response = self.client.post(
+            url,
+            self.personal_data() | {"acao": "inscrever", "dados-refeicoes": [str(refeicao.pk)]},
+        )
+        self.assertIn("refeicoes", response.context["dados_form"].errors)
+        self.assertFalse(Inscricao.objects.filter(atividade=self.atividade).exists())
+
     def test_user_can_select_multiple_available_meals(self):
+        self.atividade.permite_refeicoes = True
+        self.atividade.save(update_fields=["permite_refeicoes"])
         data_refeicao = timezone.localdate(self.atividade.data_inicio)
         cafe = Refeicao.objects.create(
             atividade=self.atividade,
@@ -805,6 +823,8 @@ class AtividadeFlowTests(TestCase):
             data_fim=self.atividade.data_fim,
             inscricoes_fim=self.atividade.inscricoes_fim,
         )
+        self.atividade.permite_refeicoes = True
+        self.atividade.save(update_fields=["permite_refeicoes"])
         refeicao_externa = Refeicao.objects.create(
             atividade=outra_atividade,
             tipo=Refeicao.Tipo.JANTAR,
@@ -829,6 +849,8 @@ class AtividadeFlowTests(TestCase):
     def test_online_registration_cannot_select_meal(self):
         self.atividade.modalidade = Atividade.ModalidadeParticipacao.AMBAS
         self.atividade.save(update_fields=("modalidade",))
+        self.atividade.permite_refeicoes = True
+        self.atividade.save(update_fields=["permite_refeicoes"])
         refeicao = Refeicao.objects.create(
             atividade=self.atividade,
             tipo=Refeicao.Tipo.LANCHE,

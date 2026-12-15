@@ -152,6 +152,17 @@ body { font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; col
 .activity-card .activity-card-body {
   padding-block: 2rem;
 }
+.event-card-emblem {
+  display: block;
+  width: clamp(3.5rem, 5vw, 4.5rem);
+  height: clamp(3.5rem, 5vw, 4.5rem);
+  flex: none;
+  border-radius: 22%;
+  background: white;
+  object-fit: contain;
+  box-shadow: 0 2px 8px rgb(9 24 47 / 16%);
+}
+
 .activity-card-with-image {
   background-color: #09182f;
   background-position: center;

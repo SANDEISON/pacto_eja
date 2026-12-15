@@ -5,29 +5,84 @@
 {% block page_title %}{% if object %}Editar{% else %}Cadastrar{% endif %} evento ou atividade{% endblock %}
 {% block breadcrumb %}<li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Início</a></li><li class="breadcrumb-item"><a href="{% url 'atividade_list' %}">Eventos e atividades</a></li><li class="breadcrumb-item active">{% if object %}Editar{% else %}Cadastrar{% endif %}</li>{% endblock %}
 
+{% block page_css %}
+  <link rel="stylesheet" href="{% static 'css/atividade-form.css' %}">
+{% endblock %}
+
 {% block content %}
-<div class="management-shell"><form method="post" enctype="multipart/form-data" class="management-card management-form" novalidate>{% csrf_token %}
+<div class="management-shell">
+<form method="post" enctype="multipart/form-data" class="management-form activity-editor" novalidate>
+  {% csrf_token %}
+  <nav class="editor-nav" aria-label="Seções da atividade">
+    <a href="#geral">Dados gerais</a>
+    <a href="#acesso">Local e acesso</a>
+    <a href="#datas">Datas e vagas</a>
+    <a href="#arquivos">Arquivos</a>
+    <a href="#salas">Salas</a>
+    <a href="#refeicoes">Refeições</a>
+    <a href="#submissao">Submissão</a>
+  </nav>
   {% include "management/_form_errors.html" %}
-  <section class="form-section"><div class="section-heading"><span><i class="bi bi-calendar2-event"></i></span><div><h2>Informações da atividade</h2><p>Cadastre um evento, palestra ou curso que será exibido no dashboard.</p></div></div><div class="row g-3">
-    {% include "management/_field.html" with field=form.tipo column="col-12 col-md-4" %}{% include "management/_field.html" with field=form.modalidade column="col-12 col-md-4" %}{% include "management/_field.html" with field=form.titulo column="col-12 col-md-4" %}{% include "management/_field.html" with field=form.descricao column="col-12" %}{% include "management/_field.html" with field=form.endereco column="col-12" %}{% include "management/_field.html" with field=form.local column="col-12 col-md-6" %}{% include "management/_field.html" with field=form.link column="col-12 col-md-6" %}
-    {% include "management/_field.html" with field=form.senha_padrao_evento column="col-12 col-md-6" %}
-    {% include "management/_field.html" with field=form.imagem column="col-12" %}
-    {% include "management/_field.html" with field=form.arquivo_programacao column="col-12" %}
+  <section class="form-section" id="geral">
+    <div class="section-heading">
+      <span><i class="bi bi-calendar2-event" aria-hidden="true"></i></span>
+      <h2>Informações da atividade</h2>
+    </div>
+    <div class="row g-3">
+      {% include "management/_field.html" with field=form.titulo column="col-12" %}
+      {% include "management/_field.html" with field=form.tipo column="col-12 col-md-6" %}
+      {% include "management/_field.html" with field=form.modalidade column="col-12 col-md-6" %}
+      {% include "management/_field.html" with field=form.descricao column="col-12" %}
+      {% include "management/_field.html" with field=form.ativo column="col-12" %}
+    </div>
+  </section>
+  <section class="form-section" id="acesso">
+    <div class="section-heading">
+      <span><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
+      <h2>Local e acesso</h2>
+    </div>
+    <div class="row g-3">
+      {% include "management/_field.html" with field=form.endereco column="col-12 col-md-6" %}
+      {% include "management/_field.html" with field=form.local column="col-12 col-md-6" %}
+      {% include "management/_field.html" with field=form.link column="col-12 col-md-6" %}
+      {% include "management/_field.html" with field=form.senha_padrao_evento column="col-12 col-md-6" %}
+    </div>
+  </section>
+  <section class="form-section" id="datas">
+    <div class="section-heading">
+      <span><i class="bi bi-calendar-range" aria-hidden="true"></i></span>
+      <h2>Datas e vagas</h2>
+    </div>
+    <div class="row g-3">
+      {% include "management/_field.html" with field=form.data_inicio column="col-12 col-md-6" %}
+      {% include "management/_field.html" with field=form.data_fim column="col-12 col-md-6" %}
+      {% include "management/_field.html" with field=form.inscricoes_inicio column="col-12 col-md-6" %}
+      {% include "management/_field.html" with field=form.inscricoes_fim column="col-12 col-md-6" %}
+      {% include "management/_field.html" with field=form.vagas column="col-12 col-md-6" %}
+      {% include "management/_field.html" with field=form.vagas_online column="col-12 col-md-6" %}
+      <p class="small text-body-secondary mb-0">As vagas das salas são controladas separadamente.</p>
+    </div>
+  </section>
+  <section class="form-section" id="arquivos">
+    <div class="section-heading">
+      <span><i class="bi bi-paperclip" aria-hidden="true"></i></span>
+      <h2>Imagens e programação</h2>
+    </div>
+    <div class="row g-3">
+      {% include "management/_field.html" with field=form.imagem column="col-12 col-md-6" %}
+      {% include "management/_field.html" with field=form.logo column="col-12 col-md-6" %}
+      {% include "management/_field.html" with field=form.arquivo_programacao column="col-12" %}
     {% if object.arquivo_programacao %}
       <div class="col-12"><a href="{% url 'atividade_programacao_publica' object.token_programacao_publica %}">Link público da programação</a></div>
     {% endif %}
-  </div></section>
-  <section class="form-section"><h2>Datas e vagas</h2><div class="row g-3">
-    {% include "management/_field.html" with field=form.data_inicio column="col-12 col-md-6" %}{% include "management/_field.html" with field=form.data_fim column="col-12 col-md-6" %}{% include "management/_field.html" with field=form.inscricoes_inicio column="col-12 col-md-6" %}{% include "management/_field.html" with field=form.inscricoes_fim column="col-12 col-md-6" %}
-    {% include "management/_field.html" with field=form.vagas column="col-12 col-md-6" %}
-    {% include "management/_field.html" with field=form.vagas_online column="col-12 col-md-6" %}
-    <p class="text-body-secondary mb-0">Informe o limite de inscrições em cada modalidade do evento. As capacidades das salas são controladas separadamente.</p>
-  </div></section>
-  <section class="form-section"><div class="section-heading activity-programs-heading"><span><i class="bi bi-calendar2-week"></i></span><div><h2>Programações disponíveis</h2><p>Defina quais salas e horários poderão ser escolhidos pelos participantes desta atividade.</p></div>{% if can_add_activity_room %}<button class="btn btn-outline-primary ms-auto" type="button" data-bs-toggle="modal" data-bs-target="#activity-room-modal"><i class="bi bi-plus-lg"></i> Adicionar sala e programação</button>{% elif can_create_activity_room and not object %}<button class="btn btn-outline-primary ms-auto" type="button" disabled title="Salve a atividade antes de adicionar uma sala"><i class="bi bi-plus-lg"></i> Adicionar sala e programação</button>{% endif %}</div><div class="row g-3">
+    </div>
+  </section>
+  <section class="form-section" id="salas"><div class="section-heading activity-programs-heading"><span><i class="bi bi-calendar2-week"></i></span><div><h2>Programações disponíveis</h2><p>Defina quais salas e horários poderão ser escolhidos pelos participantes desta atividade.</p></div>{% if can_add_activity_room %}<button class="btn btn-outline-primary ms-auto" type="button" data-bs-toggle="modal" data-bs-target="#activity-room-modal"><i class="bi bi-plus-lg"></i> Adicionar sala e programação</button>{% elif can_create_activity_room and not object %}<button class="btn btn-outline-primary ms-auto" type="button" disabled title="Salve a atividade antes de adicionar uma sala"><i class="bi bi-plus-lg"></i> Adicionar sala e programação</button>{% endif %}</div><div class="row g-3">
     <div class="col-12"><div class="alert alert-success mb-0" data-activity-room-success hidden></div></div>
     <div class="col-12"><div class="activity-linked-heading"><h3>Salas e programações vinculadas</h3><p>Confira as salas e os horários que já fazem parte desta atividade.</p></div>{% regroup programacoes_vinculadas by sala as salas_vinculadas %}<div class="activity-linked-rooms" data-activity-linked-rooms data-can-add="{{ can_add_room_schedule|yesno:'true,false' }}" data-can-edit="{{ can_change_room_schedule|yesno:'true,false' }}" data-can-delete="{{ can_delete_room_schedule|yesno:'true,false' }}">{% for sala in salas_vinculadas %}{% include "management/_activity_linked_room.html" with sala=sala %}{% endfor %}<div class="activity-linked-empty" data-activity-linked-empty{% if salas_vinculadas %} hidden{% endif %}><i class="bi bi-calendar2-x"></i><span>Nenhuma sala ou programação vinculada a esta atividade.</span></div></div></div>
   </div></section>
-  <section class="form-section"><div class="section-heading"><span><i class="bi bi-cup-hot"></i></span><div><h2>Refeições disponíveis</h2><p>Informe os tipos de refeições, datas e horários que poderão ser selecionados na inscrição.</p></div></div>
+  <section class="form-section" id="refeicoes"><div class="section-heading"><span><i class="bi bi-cup-hot"></i></span><div><h2>Refeições disponíveis</h2><p>Desmarque a opção para ocultar as refeições na inscrição sem apagar o cadastro.</p></div></div>
+    {% include "management/_field.html" with field=form.permite_refeicoes column="col-12" %}
     {{ refeicao_formset.management_form }}
     {% for error in refeicao_formset.non_form_errors %}<div class="alert alert-danger py-2">{{ error }}</div>{% endfor %}
     <div class="activity-meals" data-meal-list>
@@ -36,9 +91,17 @@
     <button class="btn btn-sm btn-outline-primary mt-3" type="button" data-add-meal><i class="bi bi-plus-lg"></i> Adicionar refeição</button>
     <template data-meal-template><div class="activity-meal-row" data-meal-row><div class="row g-3 flex-grow-1">{% include "management/_field.html" with field=refeicao_formset.empty_form.tipo column="col-12 col-md-5" %}{% include "management/_field.html" with field=refeicao_formset.empty_form.data column="col-12 col-md-4" %}{% include "management/_field.html" with field=refeicao_formset.empty_form.horario column="col-12 col-md-3" %}{% for hidden in refeicao_formset.empty_form.hidden_fields %}{{ hidden }}{% endfor %}</div><div class="activity-meal-delete">{{ refeicao_formset.empty_form.DELETE }}<button class="btn btn-outline-danger" type="button" data-remove-meal title="Remover refeição"><i class="bi bi-trash"></i></button></div></div></template>
   </section>
-  <section class="form-section"><h2>Submissão e publicação</h2><div class="row g-3 align-items-end">
-    {% include "management/_field.html" with field=form.permite_submissao column="col-12 col-md-3" %}{% include "management/_field.html" with field=form.modelo_submissao column="col-12 col-md-4" %}{% include "management/_field.html" with field=form.submissoes_fim column="col-12 col-md-3" %}{% include "management/_field.html" with field=form.ativo column="col-12 col-md-2" %}
-  </div></section>
+  <section class="form-section" id="submissao">
+    <div class="section-heading">
+      <span><i class="bi bi-file-earmark-text" aria-hidden="true"></i></span>
+      <h2>Submissão de trabalhos</h2>
+    </div>
+    <div class="row g-3">
+      {% include "management/_field.html" with field=form.permite_submissao column="col-12" %}
+      {% include "management/_field.html" with field=form.modelo_submissao column="col-12 col-md-6" %}
+      {% include "management/_field.html" with field=form.submissoes_fim column="col-12 col-md-6" %}
+    </div>
+  </section>
   <footer class="form-actions"><a class="btn btn-light" href="{% url 'atividade_list' %}">Cancelar</a><button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i> Salvar atividade</button></footer>
 </form></div>
 {% if can_add_activity_room %}

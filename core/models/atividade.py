@@ -41,6 +41,10 @@ class Atividade(models.Model):
     def eventos_para_redefinicao(cls):
         return cls.objects.filter(tipo=cls.Tipo.EVENTO)
 
+    logo = models.ImageField(
+        "logo do evento", upload_to="atividades/logos/", blank=True,
+        help_text="Exibido ao lado do tipo de atividade nas inscrições abertas. Prefira uma imagem quadrada.",
+    )
     imagem = models.ImageField(
         "imagem do evento", upload_to="atividades/imagens/", blank=True,
         help_text="Exibida no card do painel. Recomenda-se uma imagem horizontal em 16:9.",
@@ -64,6 +68,7 @@ class Atividade(models.Model):
         related_name="atividades",
         blank=True,
     )
+    permite_refeicoes = models.BooleanField("permite selecionar refeições na inscrição", default=False)
     permite_submissao = models.BooleanField("permite submissão de trabalho", default=False)
     modelo_submissao = models.CharField(
         "modelo para cadastro do trabalho",

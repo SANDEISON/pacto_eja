@@ -1,4 +1,8 @@
+from base64 import b64encode
+from io import BytesIO
 from urllib.parse import unquote
+
+from PIL import Image, ImageOps
 
 from django.contrib.auth.decorators import login_required
 from django.core.signing import BadSignature, Signer
@@ -34,15 +38,15 @@ def atividades_visiveis_no_painel(usuario, horario_atual):
 
 
 @login_required
-def imagem_atividade(request, pk):
-    atividades = Atividade.objects.exclude(imagem="")
+def imagem_atividade(request, pk, campo="imagem"):
+    atividades = Atividade.objects.exclude(**{campo: ""})
     if not request.user.has_perm("core.change_atividade"):
         agora = timezone.now()
         visiveis = atividades_visiveis_no_painel(request.user, agora)
         atividades = atividades.filter(Q(ativo=True, data_fim__lt=agora) | Q(pk__in=visiveis))
-    atividade = get_object_or_404(atividades.only("imagem"), pk=pk)
+    atividade = get_object_or_404(atividades.only(campo), pk=pk)
     try:
-        return FileResponse(atividade.imagem.open("rb"))
+        return FileResponse(getattr(atividade, campo).open("rb"))
     except FileNotFoundError as exc:
         raise Http404 from exc
 
@@ -140,6 +144,20 @@ def acessar_sala_online_publica(request, pk, programacao_pk):
     return redirect(programacao.link)
 
 
+def _logo_do_card(logo):
+    """Inclui uma miniatura do logo no HTML sem alterar o arquivo cadastrado."""
+    if not logo:
+        return ""
+    try:
+        with logo.open("rb") as arquivo, Image.open(arquivo) as imagem:
+            imagem.thumbnail((160, 160), Image.Resampling.LANCZOS)
+            buffer = BytesIO()
+            ImageOps.exif_transpose(imagem).convert("RGBA").save(buffer, "PNG")
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return ""
+    return "data:image/png;base64," + b64encode(buffer.getvalue()).decode("ascii")
+
+
 @login_required
 def dashboard(request):
     """Monta o painel com atividades abertas, inscrições e chamadas atribuídas."""
@@ -167,6 +185,7 @@ def dashboard(request):
     }
     # A anotação em memória simplifica o template sem introduzir regra de negócio nele.
     for atividade in atividades_disponiveis:
+        atividade.logo_card = _logo_do_card(atividade.logo)
         atividade.inscricao_usuario = inscricoes_usuario.get(atividade.pk)
         atividade.rascunho_usuario = rascunhos_usuario.get(atividade.pk)
         atividade.programacoes_responsavel = [

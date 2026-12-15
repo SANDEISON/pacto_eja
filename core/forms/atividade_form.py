@@ -104,8 +104,8 @@ class AtividadeForm(BootstrapFormMixin, forms.ModelForm):
         model = Atividade
         fields = (
             "tipo", "modalidade", "vagas", "vagas_online", "titulo", "descricao", "endereco", "local", "link", "data_inicio", "data_fim",
-            "inscricoes_inicio", "inscricoes_fim", "permite_submissao",
-            "modelo_submissao", "submissoes_fim", "ativo", "imagem", "arquivo_programacao",
+            "inscricoes_inicio", "inscricoes_fim", "permite_submissao", "permite_refeicoes",
+            "modelo_submissao", "submissoes_fim", "ativo", "imagem", "logo", "arquivo_programacao",
         )
         widgets = {
             "arquivo_programacao": forms.FileInput(),
@@ -126,7 +126,8 @@ class AtividadeForm(BootstrapFormMixin, forms.ModelForm):
         self.fields["data_inicio"].label = "Inicio do evento"
         if self.instance.senha_padrao_evento:
             self.fields["senha_padrao_evento"].help_text = "Senha configurada. Deixe em branco para mantê-la."
-        self.fields["imagem"].widget.template_name = "core/widgets/imagem_atividade.html"
+        for campo in ("imagem", "logo"):
+            self.fields[campo].widget.template_name = "core/widgets/imagem_atividade.html"
         self.fields["data_fim"].label = "Termino do evento"
         self.fields["endereco"].help_text = "Informe o nome do local ou o endereço como texto."
         self.fields["local"].help_text = "Cole o link do local do evento no Google Maps."
@@ -642,7 +643,7 @@ class ParticipacaoInscricaoForm(BootstrapFormMixin, forms.Form):
             .distinct()
         )
         self.programacoes_datas = list(programacoes.dates("data", "day"))
-        if atividade.aceita_modalidade(Inscricao.Modalidade.PRESENCIAL):
+        if atividade.permite_refeicoes and atividade.aceita_modalidade(Inscricao.Modalidade.PRESENCIAL):
             self.fields["refeicoes"].queryset = atividade.refeicoes.order_by(
                 "data", "horario", "tipo"
             )

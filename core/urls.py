@@ -31,6 +31,7 @@ urlpatterns = [
     path("", RedirectView.as_view(pattern_name="cadastro_educador", permanent=False), name="home"),
     path("painel/", views.dashboard, name="dashboard"),
     path("atividades/<int:pk>/imagem/", imagem_atividade, name="atividade_imagem"),
+    path("atividades/<int:pk>/logo/", imagem_atividade, {"campo": "logo"}, name="atividade_logo"),
     path("atividades/<int:pk>/programacao/baixar/", baixar_programacao_atividade, name="atividade_programacao_download"),
     path("atividades/programacao/<str:token>/", baixar_programacao_publica, name="atividade_programacao_publica"),
     path("atividades/<int:pk>/inscricao/", views.inscricao_atividade, name="atividade_inscricao"),

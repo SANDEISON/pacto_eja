@@ -196,7 +196,6 @@ ADMINLTE = {
         {"text": "Chamadas para avaliadores", "route": "chamadas_avaliadores", "icon": "bi bi-megaphone-fill", "can": evaluator_opportunities_access},
         {"text": "Meus trabalhos para avaliar", "route": "minhas_avaliacoes", "icon": "bi bi-clipboard2-check-fill", "can": evaluator_portal_access},
         {"header": "GESTÃO", "can": reports_access},
-        {"text": "Formações", "url": "#formacoes", "icon": "bi bi-mortarboard-fill", "can": staff_only},
         {"text": "Eventos e atividades", "route": "atividade_list", "icon": "bi bi-calendar2-event-fill", "can": activity_management_access},
         {"text": "Chamadas e avaliações", "route": "chamada_avaliadores_list", "icon": "bi bi-person-check-fill", "can": review_management_access},
         # {"text": "Educadores", "route": "educator_list", "icon": "bi bi-people-fill", "can": educator_management_access},
