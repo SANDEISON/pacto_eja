@@ -9,6 +9,7 @@ from .inscricao import trabalho_upload_path, validate_pdf_size
 
 
 class Trabalho(models.Model):
+    resposta_formulario = models.OneToOneField("formularios.RespostaFormulario", on_delete=models.PROTECT, null=True, blank=True, related_name="trabalho")
     """Trabalho submetido com PDF e metadados estruturados para avaliação."""
 
     class ModalidadeApresentacao(models.TextChoices):

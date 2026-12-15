@@ -157,6 +157,7 @@ class DesignacaoAvaliacao(models.Model):
 
 
 class Avaliacao(models.Model):
+    resposta_formulario = models.OneToOneField("formularios.RespostaFormulario", on_delete=models.PROTECT, null=True, blank=True, related_name="avaliacao")
     """Parecer acadêmico preenchido pelo avaliador designado."""
 
     class Status(models.TextChoices):
@@ -193,5 +194,7 @@ class Avaliacao(models.Model):
     @property
     def media(self):
         """Calcula a média apenas quando os quatro critérios foram avaliados."""
+        if self.resposta_formulario_id:
+            return None
         notas = (self.nota_relevancia, self.nota_metodologia, self.nota_clareza, self.nota_contribuicao)
         return sum(notas) / len(notas) if all(notas) else None

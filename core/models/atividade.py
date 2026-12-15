@@ -8,6 +8,9 @@ from django.utils import timezone
 
 
 class Atividade(models.Model):
+    formulario_inscricao = models.ForeignKey("formularios.VersaoFormulario", on_delete=models.PROTECT, null=True, blank=True, related_name="atividades_inscricao", verbose_name="formulário de inscrição")
+    formulario_submissao = models.ForeignKey("formularios.VersaoFormulario", on_delete=models.PROTECT, null=True, blank=True, related_name="atividades_submissao", verbose_name="formulário de submissão")
+    formulario_avaliacao = models.ForeignKey("formularios.VersaoFormulario", on_delete=models.PROTECT, null=True, blank=True, related_name="atividades_avaliacao", verbose_name="formulário de avaliação")
     """Evento, palestra ou curso que aceita inscrições de educadores."""
     SALT_PROGRAMACAO_PUBLICA = "core.atividade.programacao-publica"
 
@@ -102,6 +105,11 @@ class Atividade(models.Model):
     def clean(self):
         """Valida a coerência entre local, datas de inscrição e submissão."""
         errors = {}
+        for tipo in ("inscricao", "submissao", "avaliacao"):
+            versao = getattr(self, f"formulario_{tipo}", None)
+            if versao and (not versao.publicada or versao.formulario.tipo != tipo):
+                errors[f"formulario_{tipo}"] = "Selecione uma versão publicada do tipo correto."
+
         if self.modalidade in (
             self.ModalidadeParticipacao.PRESENCIAL,
             self.ModalidadeParticipacao.AMBAS,
@@ -114,10 +122,6 @@ class Atividade(models.Model):
         # Permite manter as inscrições abertas durante a atividade.
         # if self.inscricoes_fim and self.data_inicio and self.inscricoes_fim > self.data_inicio:
         #     errors["inscricoes_fim"] = "As inscrições devem terminar até o início da atividade."
-        if self.permite_submissao and not self.submissoes_fim:
-            errors["submissoes_fim"] = "Informe o prazo para submissão de trabalhos."
-        if self.submissoes_fim and self.inscricoes_inicio and self.submissoes_fim < self.inscricoes_inicio:
-            errors["submissoes_fim"] = "O prazo de submissão não pode terminar antes da abertura das inscrições."
         if errors:
             raise ValidationError(errors)
 
@@ -197,8 +201,7 @@ class Atividade(models.Model):
         return bool(
             self.ativo
             and self.permite_submissao
-            and self.submissoes_fim
-            and self.submissoes_fim >= agora
+            and self.inscricoes_fim >= agora
             and (self.inscricoes_inicio is None or self.inscricoes_inicio <= agora)
         )
 

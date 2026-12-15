@@ -21,6 +21,7 @@ def validate_pdf_size(file):
 
 
 class Inscricao(models.Model):
+    resposta_formulario = models.OneToOneField("formularios.RespostaFormulario", on_delete=models.PROTECT, null=True, blank=True, related_name="inscricao")
     """Relaciona um usuário a uma atividade, permitindo somente um vínculo por par."""
     class Modalidade(models.TextChoices):
         ONLINE = "online", "On-line"

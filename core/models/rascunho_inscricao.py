@@ -6,6 +6,7 @@ class RascunhoInscricao(models.Model):
     """Guarda temporariamente os campos de uma inscrição ainda não finalizada."""
 
     class Etapa(models.TextChoices):
+        FORMULARIO = "formulario", "Formulário da inscrição"
         PESSOAL = "pessoal", "Dados pessoais"
         MODALIDADE = "modalidade", "Modalidade"
         DECISAO = "decisao", "Decisão sobre trabalho"
