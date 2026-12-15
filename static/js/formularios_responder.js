@@ -1,0 +1,5 @@
+document.querySelectorAll('.dynamic-form:not([data-ready])').forEach(root=>{
+ root.dataset.ready='true';const schema=JSON.parse(root.querySelector('script[type="application/json"]').textContent);
+ function update(){let target=null;schema.forEach(item=>{if(target===item.chave)target=null;const block=Array.from(root.querySelectorAll('.dynamic-block')).find(b=>b.dataset.key===item.chave);block.hidden=!!target;block.querySelectorAll('input,select,textarea').forEach(f=>{if(target)f.dataset.skipped='true';else delete f.dataset.skipped;});if(!target&&item.destinos){const name=root.dataset.prefix+'-'+item.chave;const field=Array.from(block.querySelectorAll('input,select')).find(f=>f.name===name&&(f.type!=='radio'||f.checked));if(field)target=item.destinos[field.value]||null;}});}
+ root.addEventListener('change',update);update();
+});

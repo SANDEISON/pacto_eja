@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Criar formulário | Pacto EJA{% endblock %}
+{% block page_title %}Construtor de formulários{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/formularios_builder.css' %}?v=20261215-follow-2">{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item"><a href="{% url 'formularios_lista' %}">Formulários</a></li><li class="breadcrumb-item active">Construtor</li>{% endblock %}
+{% block content %}
+<form method="post" data-upload-url="{% url 'formularios_enviar_imagem' %}" id="form-builder" class="fb-shell">{% csrf_token %}
+  <header class="fb-header"><div><span class="fb-eyebrow">CRIE DO SEU JEITO</span><h2>Um formulário, muitas possibilidades</h2><p>Organize as perguntas e prepare o próximo encontro com seus participantes.</p></div><span class="fb-header-icon"><i class="bi bi-ui-checks"></i></span></header>
+  {% if erro or form.errors %}<div class="alert alert-danger" role="alert">{% if erro %}{{ erro }}{% endif %}{{ form.non_field_errors }}{% for field in form %}{{ field.errors }}{% endfor %}</div>{% endif %}
+  <div class="fb-layout"><main class="fb-main">
+    <section class="fb-card fb-details"><div class="fb-section-heading"><span class="fb-step">01</span><div><h3>Informações do formulário</h3><p>Dê um nome e escolha onde ele será utilizado.</p></div></div><div class="fb-fields"><div class="fb-field"><label for="{{ form.titulo.id_for_label }}">Título do formulário <span>*</span></label>{{ form.titulo }}</div><div class="fb-field"><label for="{{ form.tipo.id_for_label }}">Finalidade <span>*</span></label>{{ form.tipo }}</div><div class="fb-field fb-full"><label for="{{ form.descricao.id_for_label }}">Descrição <small>opcional</small></label>{{ form.descricao }}<small>Uma breve orientação para quem vai responder.</small></div></div></section>
+    <div class="fb-questions-heading"><div><h3>Perguntas e conteúdo</h3><p>Adicione itens e organize a sequência do preenchimento.</p></div><span class="fb-count" id="item-count" aria-live="polite">0 itens</span></div>
+    <div id="builder-items"></div>
+  </main><aside class="fb-sidebar">
+    <section class="fb-card"><h3><i class="bi bi-copy"></i> Reutilizar perguntas</h3><p>Importe os itens de um formulário já publicado.</p><label class="fb-label" for="import-source">Formulário de origem</label><select id="import-source" class="form-select"><option value="">Selecione um formulário</option></select><button type="button" id="import-items" class="btn btn-outline-secondary w-100 mt-3">Importar perguntas</button></section>
+    <div class="fb-sticky-tools"><section class="fb-card"><div class="fb-tool-icon"><i class="bi bi-plus-circle"></i></div><h3>Adicionar conteúdo</h3><p>Escolha o formato da pergunta ou um recurso de organização.</p><label class="fb-label" for="item-type">Tipo de item</label><select id="item-type" class="form-select">{% for valor, titulo in tipos.items %}<option value="{{ valor }}">{{ titulo }}</option>{% endfor %}</select><button type="button" id="add-item" class="btn btn-primary w-100 mt-3"><i class="bi bi-plus-lg"></i> Adicionar item</button></section>
+    <div class="fb-tip"><i class="bi bi-lightbulb"></i><div><strong>Pronto para compartilhar?</strong><p>Salve para continuar depois. Publique para disponibilizar o formulário no cadastro das atividades.</p></div></div>
+    </div>
+  </aside></div>
+  <input type="hidden" name="estrutura" id="structure">
+  <footer class="fb-actions"><a class="btn btn-light" href="{% url 'formularios_lista' %}"><i class="bi bi-arrow-left"></i> Voltar</a><div><button class="btn btn-outline-primary" name="acao" value="salvar"><i class="bi bi-save"></i> Salvar rascunho</button><button class="btn btn-primary" name="acao" value="publicar"><i class="bi bi-check2-circle"></i> Publicar formulário</button></div></footer>
+</form>
+{{ estrutura|json_script:"initial-structure" }}{{ fontes|json_script:"import-sources" }}
+{% endblock %}
+{% block page_js %}<script src="{% static 'js/formularios_builder.js' %}?v=20261215-follow-2"></script>{% endblock %}
