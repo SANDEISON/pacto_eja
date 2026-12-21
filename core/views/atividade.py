@@ -1,4 +1,4 @@
-from core.forms.atividade_form import TrabalhoTermosForm
+from core.forms.atividade_form import TrabalhoSubmissaoForm
 from formularios.forms import formulario_para
 from dataclasses import dataclass
 
@@ -20,7 +20,6 @@ from ..forms import (
     AtividadeForm,
     AtividadeRefeicaoFormSet,
     AtividadeSalaProgramacaoFormSet,
-    CoautorFormSet,
     DadosPessoaisInscricaoForm,
     EducadorForm,
     EnderecoForm,
@@ -520,7 +519,7 @@ class InscricaoListView(ManagementPermissionMixin, InscricaoRelatoriosMixin, Sea
 
 ACOES_INSCRICAO = {"inscrever", "atualizar", "submeter", "salvar_rascunho"}
 PREFIXOS_RASCUNHO = (
-    "usuario-", "dados-", "endereco-", "formacao-", "trabalho-", "coautor-",
+    "usuario-", "dados-", "endereco-", "formacao-", "trabalho-",
     "municipio-", "evidencia-", "din-inscricao-", "din-submissao-",
 )
 
@@ -533,8 +532,7 @@ class FormulariosInscricao:
     dados_pessoais: DadosPessoaisInscricaoForm
     endereco: EnderecoForm
     formacoes: object
-    trabalho: TrabalhoForm
-    coautores: object
+    trabalho: TrabalhoSubmissaoForm
     municipios: object
     evidencias: object
     dinamico_inscricao: object = None
@@ -554,7 +552,7 @@ class FormulariosInscricao:
         if acao != "submeter":
             return perfil_valido
 
-        return all([perfil_valido, self.trabalho.is_valid(), self.coautores.is_valid(),
+        return all([perfil_valido, self.trabalho.is_valid(),
                     self.dinamico_submissao.is_valid()])
 
     def perfil_sem_erros(self):
@@ -582,7 +580,6 @@ class FormulariosInscricao:
             "endereco_form": self.endereco,
             "formacao_formset": self.formacoes,
             "trabalho_form": self.trabalho,
-            "coautor_formset": self.coautores,
             "municipio_formset": self.municipios,
             "evidencia_formset": self.evidencias,
         }
@@ -620,18 +617,11 @@ def _criar_formularios_inscricao(request, atividade, inscricao, educador, endere
         prefix="formacao",
         require_one=True,
     )
-    formulario_trabalho = TrabalhoTermosForm(
+    formulario_trabalho = TrabalhoSubmissaoForm(
         request.POST if enviando_trabalho else None,
         request.FILES if enviando_trabalho else None,
         instance=trabalho or Trabalho(),
         prefix="trabalho",
-        required=enviando_trabalho,
-        modelo_submissao=atividade.modelo_submissao,
-    )
-    formulario_coautores = CoautorFormSet(
-        request.POST if enviando_trabalho else None,
-        instance=trabalho or formulario_trabalho.instance,
-        prefix="coautor",
     )
     relato = atividade.modelo_submissao == Atividade.ModeloSubmissao.RELATO_EXPERIENCIA
     estado_id = (
@@ -659,7 +649,6 @@ def _criar_formularios_inscricao(request, atividade, inscricao, educador, endere
         endereco=formulario_endereco,
         formacoes=formulario_formacoes,
         trabalho=formulario_trabalho,
-        coautores=formulario_coautores,
         municipios=formulario_municipios,
         evidencias=formulario_evidencias,
     )
@@ -859,7 +848,7 @@ def editar_inscricao_atividade(request, pk, inscricao_id):
 
 
 def _salvar_trabalho(inscricao, formularios):
-    """Vincula o trabalho à inscrição antes de persistir sua autoria ordenada."""
+    """Vincula o trabalho e as respostas do formulário selecionado à inscrição."""
     dinamico = formularios.dinamico_submissao
     trabalho = formularios.trabalho.save(commit=False)
     trabalho.inscricao = inscricao
@@ -877,12 +866,7 @@ def _salvar_trabalho(inscricao, formularios):
     trabalho.titulo = titulo or trabalho.titulo or f"Submissão de {inscricao.usuario.get_full_name() or inscricao.usuario.username}"[:200]
     if dinamico.versao:
         trabalho.resposta_formulario = dinamico.salvar(inscricao.usuario)
-    trabalho.versao_termos = Trabalho.VERSAO_ATUAL_TERMOS
-    trabalho.termos_aceitos_em = timezone.now()
-    trabalho.aceitou_termo_cessao = trabalho.aceitou_termo_relato
     trabalho.save()
-    formularios.coautores.instance = trabalho
-    formularios.coautores.save()
 
 
 @login_required

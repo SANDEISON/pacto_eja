@@ -206,24 +206,31 @@ class FormularioTests(TestCase):
         i=Inscricao.objects.create(atividade=a,usuario=self.user)
         dinamico=FormularioDinamico({"titulo":"Meu trabalho"},versao=v)
         self.assertTrue(dinamico.is_valid())
-        from core.forms.atividade_form import TrabalhoTermosForm
-        termos=TrabalhoTermosForm({"aceitou_termo_relato":"on","aceitou_originalidade":"on"},instance=Trabalho())
+        from core.forms.atividade_form import TrabalhoSubmissaoForm
+        termos=TrabalhoSubmissaoForm({},instance=Trabalho())
         self.assertTrue(termos.is_valid(),termos.errors)
-        _salvar_trabalho(i,SimpleNamespace(dinamico_submissao=dinamico,trabalho=termos,coautores=Mock()))
+        _salvar_trabalho(i,SimpleNamespace(dinamico_submissao=dinamico,trabalho=termos))
         t=Trabalho.objects.get(inscricao=i)
         self.assertEqual(t.titulo,"Meu trabalho")
         self.assertIsNotNone(t.resposta_formulario_id)
         self.assertFalse(t.arquivo)
-        self.assertIsNotNone(t.termos_aceitos_em)
-        self.assertTrue(t.aceitou_originalidade)
+        self.assertIsNone(t.termos_aceitos_em)
+        self.assertEqual(t.versao_termos, "")
+        self.assertFalse(t.aceitou_termo_relato)
+        self.assertFalse(t.aceitou_termo_cessao)
+        self.assertFalse(t.aceitou_originalidade)
         self.client.force_login(self.user)
         response=self.client.get(reverse("atividade_inscricao",args=[a.pk]))
         self.assertContains(response,'name="din-submissao-titulo"')
         self.assertNotContains(response,'name="trabalho-titulo"')
         self.assertNotContains(response,'name="trabalho-arquivo"')
-        self.assertContains(response,'Autores e coautores')
-        self.assertContains(response,'name="trabalho-aceitou_originalidade"')
-        self.assertContains(response,'name="coautor-TOTAL_FORMS"')
+        self.assertNotContains(response,'Autores e coautores')
+        self.assertNotContains(response, 'name="trabalho-aceitou_originalidade"')
+        self.assertNotContains(response, 'name="trabalho-aceitou_termo_relato"')
+        self.assertNotContains(response, 'Termos e declarações')
+        self.assertNotContains(response, 'SOBRE O USO DE INTELIGÊNCIA ARTIFICIAL')
+        self.assertNotContains(response,'name="coautor-TOTAL_FORMS"')
+        self.assertNotContains(response, 'id="coauthor-search"')
         a.formulario_submissao=None
         a.save(update_fields=["formulario_submissao"])
         # A new participant has no pinned response and sees the missing-form notice.
@@ -231,12 +238,34 @@ class FormularioTests(TestCase):
         self.client.force_login(outro)
         response=self.client.get(reverse("atividade_inscricao",args=[a.pk]))
         self.assertContains(response,"Nenhum formulário foi cadastrado.")
-        self.assertContains(response,"Autores e coautores")
+        self.assertNotContains(response,"Autores e coautores")
         self.assertNotContains(response,'name="trabalho-titulo"')
 
-    def test_termos_obrigatorios_e_configuracao_sem_prazo_separado(self):
-        from core.forms.atividade_form import TrabalhoTermosForm, AtividadeForm
-        self.assertFalse(TrabalhoTermosForm({}).is_valid())
+    def test_submissao_valida_somente_formulario_selecionado_sem_coautores(self):
+        from unittest.mock import Mock
+        from core.forms.atividade_form import TrabalhoSubmissaoForm
+        from core.views.atividade import FormulariosInscricao
+        versao = VersaoFormulario.objects.create(
+            formulario=self.formulario, numero=2, publicada=True,
+            estrutura=[{"chave": "titulo", "tipo": "texto_curto", "titulo": "Título", "obrigatoria": True}],
+        )
+        perfil = Mock()
+        perfil.is_valid.return_value = True
+        formularios = FormulariosInscricao(
+            usuario=perfil, dados_pessoais=perfil, endereco=perfil, formacoes=perfil,
+            trabalho=TrabalhoSubmissaoForm({}), municipios=None, evidencias=None,
+            dinamico_inscricao=perfil,
+            dinamico_submissao=FormularioDinamico({}, versao=versao),
+        )
+        self.assertFalse(formularios.validar("submeter"))
+        formularios.dinamico_submissao = FormularioDinamico({"titulo": "Meu trabalho"}, versao=versao)
+        self.assertTrue(formularios.validar("submeter"))
+        self.assertNotIn("coautor_formset", formularios.contexto_template())
+
+    def test_submissao_sem_termos_fixos_e_configuracao_sem_prazo_separado(self):
+        from core.forms.atividade_form import TrabalhoSubmissaoForm, AtividadeForm
+        self.assertTrue(TrabalhoSubmissaoForm({}).is_valid())
+        self.assertEqual(list(TrabalhoSubmissaoForm().fields), [])
         form=AtividadeForm()
         self.assertNotIn("modelo_submissao",form.fields)
         self.assertNotIn("submissoes_fim",form.fields)

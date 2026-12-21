@@ -809,15 +809,9 @@ class DadosPessoaisInscricaoForm(ParticipacaoInscricaoForm, forms.ModelForm):
         return digits
 
 
-class TrabalhoTermosForm(BootstrapFormMixin, forms.ModelForm):
-    """Valida somente os termos fixos; o conteúdo pertence ao formulário dinâmico."""
+class TrabalhoSubmissaoForm(forms.ModelForm):
+    """Mantém a instância do trabalho; as perguntas pertencem ao formulário selecionado."""
+
     class Meta:
         model = Trabalho
-        fields = ("aceitou_termo_relato", "aceitou_originalidade")
-
-    def __init__(self, *args, required=True, modelo_submissao=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.modelo_submissao = modelo_submissao
-        for field in self.fields.values():
-            field.required = required
-        self._apply_bootstrap_classes()
+        fields = ()
