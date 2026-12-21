@@ -5,6 +5,15 @@
 {% block page_css %}<link rel="stylesheet" href="{% static 'css/formularios_builder.css' %}?v=20261215-follow-2">{% endblock %}
 {% block breadcrumb %}<li class="breadcrumb-item"><a href="{% url 'formularios_lista' %}">Formulários</a></li><li class="breadcrumb-item active">Construtor</li>{% endblock %}
 {% block content %}
+{% if modelos %}
+<section class="fb-card mb-3">
+  <h3>Começar com um modelo padrão</h3>
+  <p>Escolha um template para criar uma cópia e adaptar as perguntas ao evento.</p>
+  <div class="d-flex flex-wrap gap-2">
+    {% for modelo in modelos %}<a class="btn btn-outline-primary" href="?template={{ modelo.pk }}">{{ modelo.formulario.titulo }}</a>{% endfor %}
+  </div>
+</section>
+{% endif %}
 <form method="post" data-upload-url="{% url 'formularios_enviar_imagem' %}" id="form-builder" class="fb-shell">{% csrf_token %}
   <header class="fb-header"><div><span class="fb-eyebrow">CRIE DO SEU JEITO</span><h2>Um formulário, muitas possibilidades</h2><p>Organize as perguntas e prepare o próximo encontro com seus participantes.</p></div><span class="fb-header-icon"><i class="bi bi-ui-checks"></i></span></header>
   {% if erro or form.errors %}<div class="alert alert-danger" role="alert">{% if erro %}{{ erro }}{% endif %}{{ form.non_field_errors }}{% for field in form %}{{ field.errors }}{% endfor %}</div>{% endif %}

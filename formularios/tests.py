@@ -274,3 +274,52 @@ class FormularioTests(TestCase):
         a.refresh_from_db()
         self.assertIsNone(a.formulario_submissao_id)
         self.assertFalse(Formulario.objects.filter(pk=self.formulario.pk).exists())
+
+
+class TemplatesPadraoTests(TestCase):
+    def setUp(self):
+        from importlib import import_module
+        self.migration = import_module("formularios.migrations.0003_templates_padrao")
+        self.user = get_user_model().objects.create_superuser(
+            username="gestor_templates", password="teste", email="templates@example.org")
+        self.client.force_login(self.user)
+
+    def test_migration_cria_templates_validos_e_nao_sobrescreve(self):
+        from django.apps import apps
+        from django.db import connection
+        from .schema import validar_estrutura
+        from types import SimpleNamespace
+        editor = SimpleNamespace(connection=connection)
+        self.migration.criar_templates(apps, editor)
+        modelos = Formulario.objects.filter(criado_por__username="__templates_formularios__")
+        self.assertEqual(set(modelos.values_list("titulo", flat=True)),
+                         {"Template Inscrição", "Template Submisão", "Template Avaliação"})
+        for modelo in modelos:
+            versao = modelo.versoes.get(numero=1)
+            self.assertTrue(versao.publicada)
+            validar_estrutura(versao.estrutura)
+            self.assertTrue(FormularioDinamico(versao=versao).fields)
+        self.assertFalse(modelos.first().criado_por.is_active)
+        self.migration.criar_templates(apps, editor)
+        self.assertEqual(modelos.count(), 3)
+        self.assertEqual(VersaoFormulario.objects.filter(formulario__in=modelos).count(), 3)
+
+    def test_carregar_e_salvar_template_cria_copia(self):
+        import json
+        modelo = VersaoFormulario.objects.get(formulario__titulo="Template Avaliação")
+        url = reverse("formularios_criar")
+        response = self.client.get(url, {"template": modelo.pk})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["estrutura"], modelo.estrutura)
+        self.assertEqual(response.context["form"].initial["tipo"], "avaliacao")
+        self.assertContains(response, "Template Inscrição")
+        response = self.client.post(url, {
+            "titulo": "Avaliação do evento", "tipo": "avaliacao", "descricao": "",
+            "estrutura": json.dumps(modelo.estrutura), "acao": "publicar",
+        })
+        self.assertEqual(response.status_code, 302)
+        copia = Formulario.objects.get(titulo="Avaliação do evento")
+        self.assertEqual(copia.criado_por, self.user)
+        self.assertEqual(copia.versoes.get().estrutura, modelo.estrutura)
+        self.assertNotEqual(copia.pk, modelo.formulario_id)
+        self.assertEqual(modelo.formulario.versoes.count(), 1)

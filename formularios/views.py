@@ -55,7 +55,16 @@ def editor(request, pk=None):
     formulario = get_object_or_404(Formulario.objects.select_for_update(), pk=pk) if pk else Formulario()
     ultima = formulario.versoes.order_by("-numero").first() if pk else None
     estrutura = ultima.estrutura if ultima else []
-    form = EditorForm(request.POST or None, instance=formulario)
+    modelos = VersaoFormulario.objects.filter(
+        publicada=True, formulario__criado_por__username="__templates_formularios__",
+    ).select_related("formulario").order_by("formulario__titulo", "-numero")
+    initial = {}
+    if not pk and request.method == "GET" and request.GET.get("template"):
+        modelo = get_object_or_404(modelos, pk=request.GET["template"])
+        estrutura = modelo.estrutura
+        initial = {"titulo": modelo.formulario.titulo, "descricao": modelo.formulario.descricao,
+                   "tipo": modelo.formulario.tipo}
+    form = EditorForm(request.POST or None, instance=formulario, initial=initial)
     erro = None
     if request.method == "POST" and form.is_valid():
         try:
@@ -78,7 +87,7 @@ def editor(request, pk=None):
         except (ValueError, ValidationError) as exc:
             erro = "; ".join(exc.messages) if isinstance(exc, ValidationError) else "Estrutura inválida."
     fontes = VersaoFormulario.objects.filter(publicada=True).select_related("formulario")
-    return render(request, "formularios/editor.html", {"form": form, "estrutura": estrutura, "tipos": TIPOS, "erro": erro, "fontes": [{"titulo": str(v), "estrutura": v.estrutura} for v in fontes]})
+    return render(request, "formularios/editor.html", {"modelos": modelos if not pk else [], "form": form, "estrutura": estrutura, "tipos": TIPOS, "erro": erro, "fontes": [{"titulo": str(v), "estrutura": v.estrutura} for v in fontes]})
 
 
 @login_required
