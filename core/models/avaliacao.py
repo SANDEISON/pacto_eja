@@ -141,7 +141,8 @@ class DesignacaoAvaliacao(models.Model):
             usuario=self.avaliador,
             status=CandidaturaAvaliador.Status.APROVADA,
         ).exists()
-        if not candidatura_aprovada:
+        convite = AvaliadorEvento.objects.filter(atividade=atividade, usuario_id=self.avaliador_id).first()
+        if (convite and convite.status != AvaliadorEvento.Status.ACEITO) or (not convite and not candidatura_aprovada):
             errors["avaliador"] = "Selecione um avaliador aprovado para esta atividade."
         autores_ids = {self.trabalho.inscricao.usuario_id}
         autores_ids.update(self.trabalho.coautores.values_list("usuario_id", flat=True))
@@ -198,3 +199,24 @@ class Avaliacao(models.Model):
             return None
         notas = (self.nota_relevancia, self.nota_metodologia, self.nota_clareza, self.nota_contribuicao)
         return sum(notas) / len(notas) if all(notas) else None
+
+
+class AvaliadorEvento(models.Model):
+    class Status(models.TextChoices):
+        PENDENTE = "pendente", "Pendente"
+        ACEITO = "aceito", "Aceito"
+        RECUSADO = "recusado", "Recusado"
+
+    atividade = models.ForeignKey("Atividade", on_delete=models.CASCADE, related_name="avaliadores_evento")
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="convites_avaliacao")
+    indicado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="indicacoes_avaliadores")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDENTE)
+    indicado_em = models.DateTimeField(auto_now_add=True)
+    respondido_em = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("atividade", "usuario"), name="unique_avaliador_evento")]
+        ordering = ("-indicado_em",)
+
+    def __str__(self):
+        return f"{self.usuario} - {self.atividade} ({self.get_status_display()})"

@@ -11,6 +11,7 @@ from django.views.generic import CreateView, ListView, UpdateView
 
 from ..forms import AvaliacaoForm, CandidaturaAvaliadorForm, ChamadaAvaliadoresForm
 from ..models import (
+    AvaliadorEvento,
     Avaliacao,
     CandidaturaAvaliador,
     ChamadaAvaliadores,
@@ -77,10 +78,9 @@ def minhas_avaliacoes(request):
     )
     agora = timezone.now()
     for designacao in designacoes:
-        chamada = designacao.trabalho.inscricao.atividade.chamada_avaliadores
-        designacao.prazo_efetivo = designacao.prazo or chamada.avaliacoes_fim
-        designacao.atrasada = not designacao.concluida and designacao.prazo_efetivo < agora
-    return render(request, "avaliadores/minhas_avaliacoes.html", {"designacoes": designacoes})
+        designacao.prazo_efetivo = prazo_avaliacao(designacao)
+        designacao.atrasada = not designacao.concluida and bool(designacao.prazo_efetivo and designacao.prazo_efetivo < agora)
+    return render(request, "avaliadores/minhas_avaliacoes.html", {"designacoes": designacoes, "convites": request.user.convites_avaliacao.select_related("atividade", "indicado_por")})
 
 
 @login_required
@@ -93,9 +93,12 @@ def preencher_avaliacao(request, pk):
         avaliador=request.user,
     )
     avaliacao, _ = Avaliacao.objects.get_or_create(designacao=designacao)
-    prazo = designacao.prazo or designacao.trabalho.inscricao.atividade.chamada_avaliadores.avaliacoes_fim
+    convite = AvaliadorEvento.objects.filter(atividade=designacao.trabalho.inscricao.atividade, usuario=request.user).first()
+    if convite and convite.status != AvaliadorEvento.Status.ACEITO:
+        raise PermissionDenied
+    prazo = prazo_avaliacao(designacao)
     finalizada = avaliacao.status == Avaliacao.Status.CONCLUIDA
-    fora_do_prazo = prazo < timezone.now()
+    fora_do_prazo = bool(prazo and prazo < timezone.now())
 
     submissao_dinamica = formulario_para(designacao.trabalho, None, prefix="submissao-consulta")
     for campo in submissao_dinamica.fields.values():
@@ -294,9 +297,11 @@ def gerenciar_designacoes(request, pk):
     )
 
 
-@permission_required("core.view_avaliacao", raise_exception=True)
+@login_required
 def consultar_avaliacao_management(request, pk):
     """Exibe à coordenação o parecer e a identificação completa do trabalho."""
+    if not (request.user.has_perm("core.view_avaliacao") or request.user.has_perm("core.change_atividade")):
+        raise PermissionDenied
     avaliacao = get_object_or_404(
         Avaliacao.objects.select_related(
             "designacao__avaliador",
@@ -309,3 +314,95 @@ def consultar_avaliacao_management(request, pk):
     for campo in dinamico.fields.values():
         campo.disabled = True
     return render(request, "management/avaliacao_detail.html", {"avaliacao": avaliacao, "dinamico": dinamico})
+
+
+def prazo_avaliacao(designacao):
+    atividade = designacao.trabalho.inscricao.atividade
+    chamada = getattr(atividade, "chamada_avaliadores", None)
+    return designacao.prazo or atividade.avaliacoes_fim or (chamada.avaliacoes_fim if chamada else None)
+
+
+@login_required
+def responder_convite_avaliacao(request, pk):
+    if request.method != "POST":
+        from django.http import HttpResponseNotAllowed
+        return HttpResponseNotAllowed(["POST"])
+    with transaction.atomic():
+        convite = get_object_or_404(AvaliadorEvento.objects.select_for_update(), pk=pk, usuario=request.user)
+        status = request.POST.get("status")
+        if convite.status == AvaliadorEvento.Status.PENDENTE and status in (AvaliadorEvento.Status.ACEITO, AvaliadorEvento.Status.RECUSADO):
+            convite.status = status
+            convite.respondido_em = timezone.now()
+            convite.save(update_fields=["status", "respondido_em"])
+            messages.success(request, "Resposta ao convite registrada.")
+    return redirect("minhas_avaliacoes")
+
+
+@permission_required("core.change_atividade", raise_exception=True)
+def avaliadores_evento(request, pk):
+    from django import forms
+    from django.contrib.auth import get_user_model
+    from ..models import Atividade
+
+    atividade = get_object_or_404(Atividade, pk=pk)
+
+    class ConfiguracaoForm(forms.ModelForm):
+        class Meta:
+            model = Atividade
+            fields = ["formulario_avaliacao", "avaliacoes_fim"]
+            widgets = {"avaliacoes_fim": forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local", "class": "form-control"})}
+
+    class AvaliadorChoiceField(forms.ModelChoiceField):
+        def label_from_instance(self, usuario):
+            educador = getattr(usuario, "educador", None)
+            nome = (educador.nome_completo.strip() if educador else "") or usuario.get_full_name().strip()
+            return nome or f"Usuário sem nome cadastrado (#{usuario.pk})"
+
+    class ConviteForm(forms.Form):
+        usuario = AvaliadorChoiceField(
+            queryset=get_user_model().objects.filter(is_active=True).select_related("educador").order_by("educador__nome_completo", "first_name", "last_name", "pk"),
+            label="Avaliador", widget=forms.Select(attrs={"class": "form-select"}),
+        )
+
+    config = ConfiguracaoForm(request.POST if request.method == "POST" and request.POST.get("acao") == "configurar" else None, instance=atividade)
+    config.fields["formulario_avaliacao"].queryset = config.fields["formulario_avaliacao"].queryset.filter(publicada=True, formulario__tipo="avaliacao")
+    convite_form = ConviteForm(request.POST if request.method == "POST" and request.POST.get("acao") == "convidar" else None)
+    if request.method == "POST":
+        acao = request.POST.get("acao")
+        if acao == "configurar" and config.is_valid():
+            config.save()
+            messages.success(request, "Configuração da avaliação salva.")
+            return redirect("avaliadores_evento", pk=pk)
+        if acao == "convidar" and convite_form.is_valid():
+            _, criado = AvaliadorEvento.objects.get_or_create(atividade=atividade, usuario=convite_form.cleaned_data["usuario"], defaults={"indicado_por": request.user})
+            messages.info(request, "Convite disponível em Minhas avaliações." if criado else "Este usuário já foi indicado. Consulte o status abaixo.")
+            return redirect("avaliadores_evento", pk=pk)
+        if acao == "designar":
+            if not atividade.formulario_avaliacao_id or not atividade.avaliacoes_fim:
+                messages.error(request, "Selecione o formulário e o prazo das avaliações antes de distribuir trabalhos.")
+            elif atividade.avaliacoes_fim <= timezone.now():
+                messages.error(request, "Defina um prazo futuro para liberar trabalhos.")
+            else:
+                convite = get_object_or_404(AvaliadorEvento, pk=request.POST.get("avaliador"), atividade=atividade, status=AvaliadorEvento.Status.ACEITO)
+                trabalho = get_object_or_404(Trabalho, pk=request.POST.get("trabalho"), inscricao__atividade=atividade)
+                designacao = DesignacaoAvaliacao(trabalho=trabalho, avaliador=convite.usuario, liberada_por=request.user)
+                try:
+                    designacao.full_clean()
+                    designacao.save()
+                except ValidationError as exc:
+                    messages.error(request, " ".join(exc.messages))
+                except IntegrityError:
+                    messages.error(request, "Avaliador já designado para este trabalho.")
+                else:
+                    messages.success(request, "Trabalho liberado para avaliação.")
+            return redirect("avaliadores_evento", pk=pk)
+        if acao == "remover":
+            designacao = get_object_or_404(DesignacaoAvaliacao, pk=request.POST.get("designacao"), trabalho__inscricao__atividade=atividade)
+            if hasattr(designacao, "avaliacao"):
+                messages.error(request, "Uma avaliação iniciada deve ser preservada.")
+            else:
+                designacao.delete()
+            return redirect("avaliadores_evento", pk=pk)
+    convites = atividade.avaliadores_evento.select_related("usuario", "indicado_por")
+    trabalhos = Trabalho.objects.filter(inscricao__atividade=atividade).prefetch_related("designacoes_avaliacao__avaliador", "designacoes_avaliacao__avaliacao")
+    return render(request, "management/avaliadores_evento.html", {"atividade": atividade, "config": config, "convite_form": convite_form, "convites": convites, "aceitos": convites.filter(status="aceito"), "trabalhos": trabalhos})

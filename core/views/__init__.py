@@ -1,5 +1,6 @@
 from .dashboard import dashboard
 from .avaliacao import (
+    avaliadores_evento, responder_convite_avaliacao,
     CandidaturaManagementListView,
     ChamadaAvaliadoresCreateView,
     ChamadaAvaliadoresListView,

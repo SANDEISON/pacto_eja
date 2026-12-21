@@ -8,6 +8,7 @@ from django.utils import timezone
 
 
 class Atividade(models.Model):
+    avaliacoes_fim = models.DateTimeField("prazo das avaliações", null=True, blank=True)
     formulario_inscricao = models.ForeignKey("formularios.VersaoFormulario", on_delete=models.PROTECT, null=True, blank=True, related_name="atividades_inscricao", verbose_name="formulário de inscrição")
     formulario_submissao = models.ForeignKey("formularios.VersaoFormulario", on_delete=models.PROTECT, null=True, blank=True, related_name="atividades_submissao", verbose_name="formulário de submissão")
     formulario_avaliacao = models.ForeignKey("formularios.VersaoFormulario", on_delete=models.PROTECT, null=True, blank=True, related_name="atividades_avaliacao", verbose_name="formulário de avaliação")

@@ -36,13 +36,12 @@ def educator_management_access(request):
 
 
 def evaluator_portal_access(request):
-    """Exibe o espaço de avaliação apenas à equipe administrativa designada."""
+    """Exibe convites e trabalhos aos usuários indicados para avaliação."""
     user = getattr(request, "user", None)
     return bool(
         user
         and user.is_authenticated
-        and user.is_staff
-        and user.designacoes_avaliacao.exists()
+        and (user.designacoes_avaliacao.exists() or user.convites_avaliacao.exists())
     )
 
 

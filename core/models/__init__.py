@@ -3,7 +3,7 @@ from .tipo_evento import TipoEvento
 from .atividade import Atividade
 from .credenciamento import Credenciamento
 from .frequencia import ChamadaFrequencia, Frequencia
-from .avaliacao import Avaliacao, CandidaturaAvaliador, ChamadaAvaliadores, DesignacaoAvaliacao
+from .avaliacao import AvaliadorEvento, Avaliacao, CandidaturaAvaliador, ChamadaAvaliadores, DesignacaoAvaliacao
 from .cadastro_pendente import CadastroPendente
 from .cidade import Cidade
 from .cor_raca import CorRaca
@@ -34,6 +34,7 @@ from .trabalho import EvidenciaTrabalho, Trabalho, TrabalhoMunicipio
 from .coautor import Coautor
 
 __all__ = [
+    "AvaliadorEvento",
     "EquipeEvento",
     "FuncaoEquipe",
     "Credenciamento",
