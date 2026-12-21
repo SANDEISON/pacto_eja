@@ -57,7 +57,13 @@
                     <i class="bi bi-key" aria-hidden="true"></i> Redefinir senha
                   </button>
               {% endif %}
-              {% if can_delete %}<a class="btn btn-sm btn-outline-danger" href="{% url 'catalog_delete' catalog_key row.object.pk %}" title="Excluir {{ row.object }}"><i class="bi bi-trash"></i><span class="visually-hidden">Excluir</span></a>{% endif %}
+              {% if can_delete %}
+                {% if row.delete_blocked %}
+                  <span title="{{ row.delete_blocked_reason }}"><button class="btn btn-sm btn-outline-secondary" type="button" disabled aria-label="Exclusão bloqueada: cadastro em uso"><i class="bi bi-lock" aria-hidden="true"></i></button></span>
+                {% else %}
+                  <a class="btn btn-sm btn-outline-danger" href="{% url 'catalog_delete' catalog_key row.object.pk %}" title="Excluir {{ row.object }}"><i class="bi bi-trash"></i><span class="visually-hidden">Excluir</span></a>
+                {% endif %}
+              {% endif %}
             </td>
           </tr>
         {% empty %}<tr><td colspan="{{ table_columns|length|add:1 }}" class="empty-state">Nenhum registro encontrado.</td></tr>{% endfor %}

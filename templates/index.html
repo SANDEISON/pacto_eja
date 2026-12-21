@@ -22,7 +22,7 @@
                 <img class="event-card-emblem" width="72" height="72"
                      src="{{ atividade.logo_card }}" alt="Logo de {{ atividade.titulo }}">
               {% endif %}
-              <span class="activity-type activity-type-{{ atividade.tipo }}">{{ atividade.get_tipo_display }}</span>
+              <span class="activity-type activity-type-{{ atividade.tipo_id }}">{{ atividade.get_tipo_display }}</span>
             </div>
             {% if atividade.permite_submissao %}<span class="activity-submission"><i class="bi bi-file-earmark-pdf"></i> Aceita trabalhos</span>{% endif %}
           </header>
@@ -102,7 +102,7 @@
         <article class="activity-card h-100{% if atividade.imagem %} activity-card-with-image{% endif %}"
                  {% if atividade.imagem %}style="background-image: linear-gradient(rgba(9, 24, 47, .52), rgba(9, 24, 47, .74)), url('{% url 'atividade_imagem' atividade.pk %}')"{% endif %}>
           <header>
-            <span class="activity-type activity-type-{{ atividade.tipo }}">{{ atividade.get_tipo_display }}</span>
+            <span class="activity-type activity-type-{{ atividade.tipo_id }}">{{ atividade.get_tipo_display }}</span>
           </header>
           <div class="activity-card-body">
             <h3>{{ atividade.titulo }}</h3>

@@ -228,6 +228,7 @@ ADMINLTE = {
                 {"text": "Estados", "route": "state_list", "icon": "bi bi-map", "can": "core.view_estado"},
                 {"text": "Eixo da proposta", "route": "proposal_axis_list", "icon": "bi bi-diagram-2", "can": ["core.view_eixoproposta", "core.change_eixoproposta"]},
                 {"text": "Níveis", "route": "level_list", "icon": "bi bi-mortarboard", "can": "core.view_nivel"},
+                {"text": "Tipos de evento", "route": "event_type_list", "icon": "bi bi-calendar-event", "can": ["core.view_tipoevento", "core.change_tipoevento"]},
                 {"text": "Modalidades", "route": "modality_list", "icon": "bi bi-diagram-3", "can": "core.view_modalidade"},
                 {"text": "Situações", "route": "situation_list", "icon": "bi bi-ui-checks", "can": "core.view_situacao"},
                 {"text": "Salas", "route": "room_list", "icon": "bi bi-door-open", "can": ["core.view_sala", "core.change_sala"]},

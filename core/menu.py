@@ -106,6 +106,8 @@ def management_access(request):
                 "core.change_eixoproposta",
                 "core.view_nivel",
                 "core.view_modalidade",
+                "core.view_tipoevento",
+                "core.change_tipoevento",
                 "core.view_situacao",
                 "core.view_sala",
                 "core.change_sala",

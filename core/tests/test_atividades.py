@@ -57,7 +57,7 @@ class AtividadeFlowTests(TestCase):
         )
         agora = timezone.now()
         self.atividade = Atividade.objects.create(
-            tipo=Atividade.Tipo.EVENTO,
+            tipo_id=Atividade.Tipo.EVENTO,
             vagas=100,
             vagas_online=100,
             titulo="Seminário de Educação de Jovens e Adultos",
@@ -815,7 +815,7 @@ class AtividadeFlowTests(TestCase):
 
     def test_registration_rejects_meal_from_another_activity(self):
         outra_atividade = Atividade.objects.create(
-            tipo=Atividade.Tipo.EVENTO,
+            tipo_id=Atividade.Tipo.EVENTO,
             titulo="Outro evento",
             descricao="Evento com refeição própria.",
             local="Outro auditório",
@@ -1571,7 +1571,7 @@ class AtividadeManagementTests(TestCase):
     def create_activity(self, modalidade=Atividade.ModalidadeParticipacao.AMBAS):
         inicio = timezone.now() + timedelta(days=30)
         return Atividade.objects.create(
-            tipo=Atividade.Tipo.EVENTO,
+            tipo_id=Atividade.Tipo.EVENTO,
             modalidade=modalidade,
             vagas=100,
             vagas_online=100,
@@ -1786,6 +1786,8 @@ class AtividadeManagementTests(TestCase):
         self.assertRedirects(response, reverse("atividade_list"))
         atividade = Atividade.objects.get(titulo="Encontro com refeições")
         self.assertTrue(check_password("Encontro#Educadores2027", atividade.senha_padrao_evento))
+        self.assertEqual(atividade.senha_padrao_evento_visivel, "Encontro#Educadores2027")
+        self.assertNotIn("Encontro#Educadores2027", atividade.senha_padrao_evento_criptografada)
         edit = self.client.get(reverse("atividade_update", args=[atividade.pk]))
         self.assertContains(edit, 'name="senha_padrao_evento"')
         self.assertNotContains(edit, atividade.senha_padrao_evento)
@@ -1883,7 +1885,7 @@ class AtividadeManagementTests(TestCase):
         update_response = self.client.post(
             reverse("atividade_update", args=[atividade.pk]),
             {
-                "tipo": atividade.tipo,
+                "tipo": atividade.tipo_id,
                 "modalidade": atividade.modalidade,
                 "titulo": atividade.titulo,
                 "descricao": atividade.descricao,

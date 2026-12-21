@@ -35,6 +35,7 @@ class ManagementAccessTests(TestCase):
         self.assertEqual(
             [item["text"] for item in administer["submenu"]],
             [
+                "Formulários",
                 "Perfis de acesso",
                 "Cidades",
                 "Cores/raças",
@@ -45,6 +46,7 @@ class ManagementAccessTests(TestCase):
                 "Estados",
                 "Eixo da proposta",
                 "Níveis",
+                "Tipos de evento",
                 "Modalidades",
                 "Situações",
                 "Salas",

@@ -94,6 +94,7 @@ urlpatterns = [
     path("administracao/estados/", views.CatalogListView.as_view(catalog_key="estados"), name="state_list"),
     path("administracao/eixos-proposta/", views.CatalogListView.as_view(catalog_key="eixos-proposta"), name="proposal_axis_list"),
     path("administracao/niveis/", views.CatalogListView.as_view(catalog_key="niveis"), name="level_list"),
+    path("administracao/tipos-evento/", views.CatalogListView.as_view(catalog_key="tipos-evento"), name="event_type_list"),
     path("administracao/modalidades/", views.CatalogListView.as_view(catalog_key="modalidades"), name="modality_list"),
     path("administracao/situacoes/", views.CatalogListView.as_view(catalog_key="situacoes"), name="situation_list"),
     path("administracao/salas/", views.CatalogListView.as_view(catalog_key="salas"), name="room_list"),

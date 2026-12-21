@@ -31,7 +31,7 @@ class AvaliacaoFlowTests(TestCase):
         self.admin = User.objects.create_superuser(username="admin@example.com", password="SenhaForte2026!")
         agora = timezone.now()
         self.atividade = Atividade.objects.create(
-            tipo=Atividade.Tipo.EVENTO,
+            tipo_id=Atividade.Tipo.EVENTO,
             titulo="Encontro de práticas da EJA",
             descricao="Evento com submissão de experiências.",
             local="Auditório",

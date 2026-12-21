@@ -468,9 +468,9 @@
           <label for="catalogFilterTipo" class="form-label small fw-bold text-muted mb-1">📌 Tipo:</label>
           <select id="catalogFilterTipo" class="form-select">
             <option value="">Todos os Tipos</option>
-            <option value="evento">Evento</option>
-            <option value="palestra">Palestra</option>
-            <option value="curso">Curso</option>
+            {% for tipo in tipos_evento %}
+            <option value="{{ tipo.codigo }}">{{ tipo.nome }}</option>
+            {% endfor %}
           </select>
         </div>
         <div class="col-12 col-sm-6 col-md-2">

@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.db.models.deletion import ProtectedError
 from django.forms import modelform_factory
 from django.http import Http404, HttpResponseBadRequest, HttpResponseRedirect
@@ -31,6 +31,7 @@ from ..models import (
     Sala,
     Situacao,
     TematicaSala,
+    TipoEvento,
 )
 from .management_permission_mixin import ManagementPermissionMixin
 from .searchable_list_mixin import SearchableListMixin
@@ -132,6 +133,15 @@ CATALOGS = {
         "search_fields": ("codigo", "nome"),
         "columns": (("ID", "pk"), ("Nome", "nome"), ("Código", "codigo")),
         "list_url_name": "level_list",
+    },
+    "tipos-evento": {
+        "model": TipoEvento,
+        "title": "Tipos de evento",
+        "singular": "tipo de evento",
+        "fields": ("codigo", "nome"),
+        "search_fields": ("codigo", "nome"),
+        "columns": (("ID", "pk"), ("Nome", "nome"), ("Código", "codigo")),
+        "list_url_name": "event_type_list",
     },
     "modalidades": {
         "model": Modalidade,
@@ -295,6 +305,8 @@ class CatalogListView(CatalogMixin, SearchableListMixin, ListView):
         """Aplica busca e carrega relacionamentos usados nas colunas da tabela."""
         self.search_fields = self.catalog["search_fields"]
         queryset = super().get_queryset()
+        if self.model is TipoEvento:
+            queryset = queryset.annotate(em_uso=Exists(Atividade.objects.filter(tipo_id=OuterRef("codigo"))))
         if self.catalog.get("select_related"):
             queryset = queryset.select_related(*self.catalog["select_related"])
         if self.catalog_key == "cadastros-educadores":
@@ -308,6 +320,8 @@ class CatalogListView(CatalogMixin, SearchableListMixin, ListView):
         context["table_rows"] = [
             {
                 "object": registro,
+                "delete_blocked": self.model is TipoEvento and registro.em_uso,
+                "delete_blocked_reason": "Não é possível excluir: este cadastro está em uso.",
                 "cells": [
                     resolve_attr(registro, caminho_atributo)
                     for _, caminho_atributo in self.catalog["columns"]
@@ -516,6 +530,13 @@ class CatalogDeleteView(CatalogMixin, DeleteView):
     """Exclui registros não protegidos por relacionamentos do domínio."""
     action = "delete"
     template_name = "management/confirm_delete.html"
+
+    def get(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        if self.model is TipoEvento and self.object.atividades.exists():
+            messages.error(request, f"Não é possível excluir: {self.catalog['singular']} em uso.")
+            return HttpResponseRedirect(self.get_success_url())
+        return super().get(request, *args, **kwargs)
 
     def get_success_url(self):
         """Retorna à lista depois da exclusão."""

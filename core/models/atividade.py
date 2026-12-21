@@ -28,7 +28,11 @@ class Atividade(models.Model):
         ACADEMICO = "academico", "Trabalho acadêmico"
         RELATO_EXPERIENCIA = "relato", "Relato de experiência"
 
-    tipo = models.CharField("tipo", max_length=10, choices=Tipo.choices, default=Tipo.EVENTO)
+    tipo = models.ForeignKey(
+        "TipoEvento", verbose_name="tipo de evento", to_field="codigo",
+        db_column="tipo", on_delete=models.PROTECT, default="evento",
+        related_name="atividades",
+    )
     modalidade = models.CharField(
         "modalidade",
         max_length=10,
@@ -97,6 +101,9 @@ class Atividade(models.Model):
 
     def __str__(self):
         return self.titulo
+
+    def get_tipo_display(self):
+        return str(self.tipo)
 
     @property
     def token_programacao_publica(self):

@@ -8,6 +8,7 @@ from ..models import (
     Modalidade,
     Nivel,
     Situacao,
+    TipoEvento,
 )
 
 
@@ -24,3 +25,5 @@ admin.site.register(FuncaoCaracterizacaoTurma, OpcaoDominioAdmin)
 admin.site.register(EducadorGenero, OpcaoDominioAdmin)
 admin.site.register(EducadorEstadoCivil, OpcaoDominioAdmin)
 admin.site.register(Funcao, OpcaoDominioAdmin)
+
+admin.site.register(TipoEvento, OpcaoDominioAdmin)

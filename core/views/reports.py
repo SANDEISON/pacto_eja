@@ -7,6 +7,7 @@ from django.views.generic import TemplateView
 from core.menu import can_view_reports
 from core.models import (
     Atividade,
+    TipoEvento,
     Credenciamento,
     Educador,
     EducadorEscola,
@@ -277,7 +278,7 @@ def listar_participantes_detalhados(educadores_qs=None, atividade_selecionada_id
             status_ativo = "ativa" if atividade.ativo else "inativa"
 
             atividades_ids.append(atividade.id)
-            atividades_tipos.append(atividade.tipo)
+            atividades_tipos.append(atividade.tipo_id)
             atividades_modalidades.append(insc.modalidade)
             modalidades_labels.append(insc.get_modalidade_display())
             atividades_status.append(status_insc)
@@ -329,7 +330,7 @@ def listar_participantes_detalhados(educadores_qs=None, atividade_selecionada_id
                 "id": atividade.id,
                 "vai_apresentar_trabalho": insc.vai_apresentar_trabalho,
                 "titulo": atividade.titulo,
-                "tipo": atividade.tipo,
+                "tipo": atividade.tipo_id,
                 "tipo_label": atividade.get_tipo_display(),
                 "modalidade": insc.modalidade,
                 "modalidade_label": insc.get_modalidade_display(),
@@ -463,9 +464,10 @@ class ReportsView(TemplateView):
     def get_context_data(self, **kwargs):
         """Executa as agregações e entrega estruturas prontas para tabelas e gráficos."""
         context = super().get_context_data(**kwargs)
+        context["tipos_evento"] = TipoEvento.objects.all()
 
         # 1. Catálogo completo de atividades para a central/modal de seleção
-        atividades = Atividade.objects.prefetch_related(
+        atividades = Atividade.objects.select_related("tipo").prefetch_related(
             "inscricoes",
             "refeicoes",
             "programacoes__sala",
@@ -510,7 +512,7 @@ class ReportsView(TemplateView):
                 "id": a.id,
                 "titulo": a.titulo,
                 "descricao": a.descricao,
-                "tipo": a.tipo,
+                "tipo": a.tipo_id,
                 "tipo_label": a.get_tipo_display(),
                 "modalidade": a.modalidade,
                 "modalidade_label": a.get_modalidade_display(),

@@ -59,7 +59,7 @@ class AtividadeListView(ManagementPermissionMixin, SearchableListMixin, ListView
     permission_required = "core.view_atividade"
     template_name = "management/atividade_list.html"
     context_object_name = "atividades"
-    search_fields = ("titulo", "descricao", "local", "link", "tipo")
+    search_fields = ("titulo", "descricao", "local", "link", "tipo__nome")
 
     def has_permission(self):
         """Permite a consulta a quem pode visualizar ou editar atividades."""
@@ -67,7 +67,7 @@ class AtividadeListView(ManagementPermissionMixin, SearchableListMixin, ListView
 
     def get_queryset(self):
         """Inclui a quantidade de inscrições sem executar uma consulta por linha."""
-        return super().get_queryset().annotate(total_inscricoes=Count("inscricoes")).order_by("data_inicio", "titulo")
+        return super().get_queryset().select_related("tipo").annotate(total_inscricoes=Count("inscricoes")).order_by("data_inicio", "titulo")
 
 
 class AtividadeFormMixin(ManagementPermissionMixin):

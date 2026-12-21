@@ -1,3 +1,4 @@
+from .tipo_evento import TipoEvento
 from .atividade import Atividade
 from .credenciamento import Credenciamento
 from .frequencia import ChamadaFrequencia, Frequencia
@@ -34,6 +35,7 @@ from .coautor import Coautor
 __all__ = [
     "Credenciamento",
     "Atividade",
+    "TipoEvento",
     "ChamadaFrequencia",
     "Frequencia",
     "Avaliacao",
