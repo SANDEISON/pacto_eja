@@ -1,0 +1,5 @@
+<form method="get" class="row g-2 align-items-end flex-grow-1">
+  <div class="col-12 col-lg-3"><label class="form-label" for="equipe-busca">Pesquisar pessoa ou evento</label><input id="equipe-busca" class="form-control" type="search" name="q" value="{{ search_query }}" placeholder="Nome, e-mail ou instituição"></div>
+  {% for field in equipe_filtros %}<div class="col-12 col-md-4 col-lg-2"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>{% endfor %}
+  <div class="col-12 col-lg-3"><button class="btn btn-outline-primary" type="submit">Filtrar</button> <a class="btn btn-light" href="{% url 'event_team_list' %}">Limpar</a></div>
+</form>

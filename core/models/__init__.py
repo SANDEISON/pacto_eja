@@ -1,3 +1,4 @@
+from .equipe_evento import EquipeEvento, FuncaoEquipe
 from .tipo_evento import TipoEvento
 from .atividade import Atividade
 from .credenciamento import Credenciamento
@@ -33,6 +34,8 @@ from .trabalho import EvidenciaTrabalho, Trabalho, TrabalhoMunicipio
 from .coautor import Coautor
 
 __all__ = [
+    "EquipeEvento",
+    "FuncaoEquipe",
     "Credenciamento",
     "Atividade",
     "TipoEvento",

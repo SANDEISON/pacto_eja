@@ -15,9 +15,11 @@ from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
 from ..access_profiles import can_change_educator_groups, can_reset_educator_password, default_educator_group
 from ..forms import ProgramacaoSalaInlineForm, SalaProgramacaoFormSet
-from ..forms.user_name_choice_field import UserNameChoiceField
+from ..forms.user_name_choice_field import UserNameChoiceField, EquipeUserChoiceField
 from ..models import (
     Atividade,
+    EquipeEvento,
+    FuncaoEquipe,
     Cidade,
     CorRaca,
     CursoCertificado,
@@ -51,6 +53,20 @@ class SearchableUserChoiceField(forms.ModelChoiceField):
 
 
 CATALOGS = {
+    "funcoes-equipe": {
+        "model": FuncaoEquipe, "title": "Funções da equipe", "singular": "função da equipe",
+        "fields": ("nome", "descricao", "ativo"), "search_fields": ("nome", "descricao"),
+        "columns": (("Nome", "nome"), ("Responsabilidades", "descricao"), ("Situação", "situacao")),
+        "list_url_name": "team_role_list",
+    },
+    "equipes-eventos": {
+        "model": EquipeEvento, "title": "Equipes dos eventos", "singular": "membro da equipe",
+        "fields": ("atividade", "usuario", "funcao", "instituicao", "telefone", "status", "observacoes"),
+        "search_fields": ("atividade__titulo", "usuario__first_name", "usuario__last_name", "usuario__email", "usuario__educador__nome_completo", "funcao__nome", "instituicao"),
+        "columns": (("Evento", "atividade"), ("Pessoa", "nome"), ("Função", "funcao"), ("Instituição", "instituicao"), ("Contato", "telefone_contato"), ("Status", "get_status_display")),
+        "select_related": ("atividade", "usuario__educador", "funcao"),
+        "list_url_name": "event_team_list",
+    },
     "cidades": {
         "model": Cidade,
         "title": "Cidades",
@@ -308,6 +324,8 @@ class CatalogListView(CatalogMixin, SearchableListMixin, ListView):
         queryset = super().get_queryset()
         if self.model is TipoEvento:
             queryset = queryset.annotate(em_uso=Exists(Atividade.objects.filter(tipo_id=OuterRef("codigo"))))
+        if self.model is FuncaoEquipe:
+            queryset = queryset.annotate(em_uso=Exists(EquipeEvento.objects.filter(funcao_id=OuterRef("pk"))))
         if self.catalog.get("select_related"):
             queryset = queryset.select_related(*self.catalog["select_related"])
         if self.catalog_key == "cadastros-educadores":
@@ -321,7 +339,7 @@ class CatalogListView(CatalogMixin, SearchableListMixin, ListView):
         context["table_rows"] = [
             {
                 "object": registro,
-                "delete_blocked": self.model is TipoEvento and registro.em_uso,
+                "delete_blocked": self.model in (TipoEvento, FuncaoEquipe) and registro.em_uso,
                 "delete_blocked_reason": "Não é possível excluir: este cadastro está em uso.",
                 "cells": [
                     resolve_attr(registro, caminho_atributo)
@@ -425,6 +443,18 @@ class CatalogFormMixin(CatalogMixin):
     def get_form(self, form_class=None):
         """Ajusta widgets e protege o identificador imutável de escolas."""
         form = super().get_form(form_class)
+        if self.model is EquipeEvento:
+            original = form.fields["usuario"]
+            form.fields["usuario"] = EquipeUserChoiceField(
+                queryset=get_user_model().objects.select_related("educador").order_by("first_name", "last_name", "pk"),
+                label=original.label, empty_label="Selecione uma pessoa",
+                widget=forms.Select(attrs={"data-searchable-user-select": "", "data-search-placeholder": "Buscar pessoa pelo nome ou e-mail"}),
+            )
+            form.fields["funcao"].queryset = FuncaoEquipe.objects.filter(Q(ativo=True) | Q(pk=self.instance_funcao_id()))
+            if self.request.method == "GET" and not self.object:
+                atividade_id = self.request.GET.get("atividade", "")
+                if atividade_id.isdigit():
+                    form.initial["atividade"] = atividade_id
         if self.model is ProgramacaoSala:
             original = form.fields["responsavel"]
             form.fields["responsavel"] = UserNameChoiceField(
@@ -473,7 +503,12 @@ class CatalogFormMixin(CatalogMixin):
 
     def get_success_url(self):
         """Retorna à lista do mesmo catálogo depois de salvar."""
+        if self.model is EquipeEvento and self.object:
+            return reverse(self.catalog["list_url_name"], query={"atividade": self.object.atividade_id})
         return reverse(self.catalog["list_url_name"])
+
+    def instance_funcao_id(self):
+        return self.object.funcao_id if self.object and self.model is EquipeEvento else None
 
     def can_manage_room_schedules(self):
         """Indica se o formulário de sala também pode editar suas programações."""
@@ -549,13 +584,15 @@ class CatalogDeleteView(CatalogMixin, DeleteView):
 
     def get(self, request, *args, **kwargs):
         self.object = self.get_object()
-        if self.model is TipoEvento and self.object.atividades.exists():
+        if (self.model is TipoEvento and self.object.atividades.exists()) or (self.model is FuncaoEquipe and self.object.membros.exists()):
             messages.error(request, f"Não é possível excluir: {self.catalog['singular']} em uso.")
             return HttpResponseRedirect(self.get_success_url())
         return super().get(request, *args, **kwargs)
 
     def get_success_url(self):
         """Retorna à lista depois da exclusão."""
+        if self.model is EquipeEvento and self.object:
+            return reverse(self.catalog["list_url_name"], query={"atividade": self.object.atividade_id})
         return reverse(self.catalog["list_url_name"])
 
     def get_context_data(self, **kwargs):

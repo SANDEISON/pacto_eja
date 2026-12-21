@@ -2,6 +2,7 @@ from django.urls import path
 from django.views.generic import RedirectView
 
 from . import views
+from .views.equipe_evento import EquipeListView, EquipeExportView
 from .views.atividade_inscricao_pdf import atividade_inscricao_pdf, atividade_programacao_pdf
 from .views.credenciamento import atividade_credenciamento, atividade_credenciamento_pdf
 from .views.dashboard import acessar_sala_online_publica, baixar_programacao_atividade, baixar_programacao_publica, imagem_atividade, salas_online_publicas
@@ -94,6 +95,9 @@ urlpatterns = [
     path("administracao/estados/", views.CatalogListView.as_view(catalog_key="estados"), name="state_list"),
     path("administracao/eixos-proposta/", views.CatalogListView.as_view(catalog_key="eixos-proposta"), name="proposal_axis_list"),
     path("administracao/niveis/", views.CatalogListView.as_view(catalog_key="niveis"), name="level_list"),
+    path("administracao/funcoes-equipe/", views.CatalogListView.as_view(catalog_key="funcoes-equipe"), name="team_role_list"),
+    path("administracao/equipes-eventos/", EquipeListView.as_view(), name="event_team_list"),
+    path("administracao/equipes-eventos/exportar/", EquipeExportView.as_view(), name="event_team_export"),
     path("administracao/tipos-evento/", views.CatalogListView.as_view(catalog_key="tipos-evento"), name="event_type_list"),
     path("administracao/modalidades/", views.CatalogListView.as_view(catalog_key="modalidades"), name="modality_list"),
     path("administracao/situacoes/", views.CatalogListView.as_view(catalog_key="situacoes"), name="situation_list"),

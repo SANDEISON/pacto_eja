@@ -41,3 +41,5 @@ __all__ = [
     "SalaAdmin",
     "TematicaSalaAdmin",
 ]
+
+from .equipe_evento_admin import EquipeEventoAdmin, FuncaoEquipeAdmin

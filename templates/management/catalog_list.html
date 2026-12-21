@@ -10,12 +10,17 @@
   {% include "management/_messages.html" %}
   <section class="management-card">
     <header class="management-toolbar">
+      {% if catalog_key == 'equipes-eventos' %}
+        {% include "management/_equipe_filtros.html" %}
+      {% else %}
       <form method="get" class="management-search">
         <i class="bi bi-search" aria-hidden="true"></i>
         <input type="search" name="q" value="{{ search_query }}" placeholder="Pesquisar {{ catalog.title|lower }}" aria-label="Pesquisar {{ catalog.title|lower }}">
         <button class="btn btn-outline-primary" type="submit">Pesquisar</button>
       </form>
-      {% if can_add %}<a class="btn btn-primary" href="{% url 'catalog_create' catalog_key %}"><i class="bi bi-plus-lg"></i> Adicionar {{ catalog.singular }}</a>{% endif %}
+      {% endif %}
+      {% if can_add %}<a class="btn btn-primary" href="{% url 'catalog_create' catalog_key %}{% if atividade_filtro_id %}?atividade={{ atividade_filtro_id }}{% endif %}"><i class="bi bi-plus-lg"></i> Adicionar {{ catalog.singular }}</a>{% endif %}
+      {% if catalog_key == 'equipes-eventos' and perms.core.export_equipeevento %}<a class="btn btn-outline-success" href="{% url 'event_team_export' %}?{{ request.GET.urlencode }}"><i class="bi bi-file-earmark-excel"></i> Exportar Excel</a>{% endif %}
     </header>
     <div class="table-responsive">
       <table class="table management-table align-middle mb-0">

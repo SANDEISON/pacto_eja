@@ -46,6 +46,8 @@ class ManagementAccessTests(TestCase):
                 "Estados",
                 "Eixo da proposta",
                 "Níveis",
+                "Funções da equipe",
+                "Equipes dos eventos",
                 "Tipos de evento",
                 "Modalidades",
                 "Situações",

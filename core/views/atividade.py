@@ -175,7 +175,7 @@ class AtividadeDeleteView(ManagementPermissionMixin, DeleteView):
         try:
             response = super().form_valid(form)
         except ProtectedError:
-            messages.error(self.request, "A atividade não pode ser excluída porque já possui inscrições.")
+            messages.error(self.request, "A atividade não pode ser excluída porque possui inscrições ou outros registros vinculados, como membros da equipe.")
             return redirect("atividade_list")
         messages.success(self.request, "Atividade excluída com sucesso.")
         return response
