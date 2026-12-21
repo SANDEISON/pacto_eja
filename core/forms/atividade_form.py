@@ -1,6 +1,5 @@
 from django import forms
 from django.contrib.auth import get_user_model
-from django.contrib.auth.hashers import make_password
 from django.contrib.auth.password_validation import validate_password
 from django.db.models import Case, Count, IntegerField, Value, When
 from django.utils.html import format_html
@@ -97,7 +96,7 @@ class AtividadeForm(BootstrapFormMixin, forms.ModelForm):
     def save(self, commit=True):
         senha = self.cleaned_data.get("senha_padrao_evento")
         if senha:
-            self.instance.senha_padrao_evento = make_password(senha)
+            self.instance.definir_senha_padrao(senha)
         return super().save(commit=commit)
 
     class Meta:

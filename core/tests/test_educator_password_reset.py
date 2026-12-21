@@ -20,6 +20,8 @@ class EducatorPasswordResetTests(TestCase):
             titulo="Encontro EJA", data_inicio=now, data_fim=now, inscricoes_fim=now,
             senha_padrao_evento=make_password(EVENT_PASSWORD),
         )
+        self.event.definir_senha_padrao(EVENT_PASSWORD)
+        self.event.save(update_fields=("senha_padrao_evento", "senha_padrao_evento_criptografada"))
         self.manager = User.objects.create_user(username="gestor", password="SenhaGestor2026!")
         self.manager.user_permissions.add(Permission.objects.get(codename="change_educador"))
         self.educator = User.objects.create_user(username="52998224725", password="SenhaAnterior2026!")
@@ -90,7 +92,9 @@ class EducatorPasswordResetTests(TestCase):
         self.manager.user_permissions.clear()
         self.manager.user_permissions.add(Permission.objects.get(codename="view_educador"))
         self.assertEqual(self.client.post(self.url, {"evento": self.event.pk}).status_code, 403)
-        self.assertNotContains(self.client.get(reverse("educator_model_list")), self.url)
+        response = self.client.get(reverse("educator_model_list"))
+        self.assertNotContains(response, self.url)
+        self.assertNotContains(response, EVENT_PASSWORD)
         self.educator.refresh_from_db()
         self.assertTrue(self.educator.check_password("SenhaAnterior2026!"))
 
@@ -100,7 +104,10 @@ class EducatorPasswordResetTests(TestCase):
         self.assertContains(response, "Redefinir senha")
         self.assertContains(response, self.event.titulo)
         self.assertNotContains(response, self.event.senha_padrao_evento)
-        self.assertNotContains(response, EVENT_PASSWORD)
+        self.assertContains(response, EVENT_PASSWORD)
+        self.assertNotContains(response, self.event.senha_padrao_evento_criptografada)
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        self.assertEqual(response.context["senhas_eventos"][str(self.event.pk)], EVENT_PASSWORD)
 
     def test_reset_requires_csrf_token(self):
         client = Client(enforce_csrf_checks=True)
@@ -131,3 +138,22 @@ class EducatorPasswordResetTests(TestCase):
     def test_unknown_educator_returns_not_found(self):
         url = reverse("educator_password_reset", args=(999999,))
         self.assertEqual(self.client.post(url).status_code, 404)
+
+    def test_legacy_password_is_unavailable_for_display(self):
+        self.event.senha_padrao_evento_criptografada = ""
+        self.event.save(update_fields=("senha_padrao_evento_criptografada",))
+        response = self.client.get(reverse("educator_model_list"))
+        self.assertEqual(response.context["senhas_eventos"][str(self.event.pk)], "")
+        self.assertNotContains(response, EVENT_PASSWORD)
+
+    def test_changed_hash_does_not_display_stale_password(self):
+        self.event.senha_padrao_evento = make_password("OutraSenha#2027")
+        self.event.save(update_fields=("senha_padrao_evento",))
+        response = self.client.get(reverse("educator_model_list"))
+        self.assertEqual(response.context["senhas_eventos"][str(self.event.pk)], "")
+        self.assertNotContains(response, EVENT_PASSWORD)
+
+    def test_password_copy_is_encrypted_and_survives_reload(self):
+        self.event.refresh_from_db()
+        self.assertNotIn(EVENT_PASSWORD, self.event.senha_padrao_evento_criptografada)
+        self.assertEqual(self.event.senha_padrao_evento_visivel, EVENT_PASSWORD)

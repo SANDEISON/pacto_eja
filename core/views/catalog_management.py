@@ -10,6 +10,7 @@ from django.forms import modelform_factory
 from django.http import Http404, HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
+from django.utils.cache import patch_cache_control
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
 from ..access_profiles import can_change_educator_groups, can_reset_educator_password, default_educator_group
@@ -334,9 +335,18 @@ class CatalogListView(CatalogMixin, SearchableListMixin, ListView):
             if self.request.user.has_perm("core.change_educador"):
                 eventos = list(
                     Atividade.eventos_para_redefinicao()
-                    .values("pk", "titulo", "data_inicio", "ativo", tem_senha=~Q(senha_padrao_evento=""))
+                    .values("pk", "titulo", "data_inicio", "ativo", "senha_padrao_evento", "senha_padrao_evento_criptografada", tem_senha=~Q(senha_padrao_evento=""))
                     .order_by("-data_inicio", "titulo")
                 )
+                senhas = {}
+                for evento in eventos:
+                    atividade = Atividade(
+                        senha_padrao_evento=evento.pop("senha_padrao_evento"),
+                        senha_padrao_evento_criptografada=evento.pop("senha_padrao_evento_criptografada"),
+                    )
+                    if evento["tem_senha"]:
+                        senhas[str(evento["pk"])] = atividade.senha_padrao_evento_visivel
+                context["senhas_eventos"] = senhas
                 context["eventos_senha"] = eventos
                 context["pode_redefinir"] = any(evento["tem_senha"] for evento in eventos)
             access_options = None
@@ -360,6 +370,12 @@ class CatalogListView(CatalogMixin, SearchableListMixin, ListView):
             can_delete=self.request.user.has_perm(f"{opts.app_label}.delete_{opts.model_name}"),
         )
         return context
+
+    def render_to_response(self, context, **response_kwargs):
+        response = super().render_to_response(context, **response_kwargs)
+        if self.catalog_key == "cadastros-educadores":
+            patch_cache_control(response, private=True, no_store=True)
+        return response
 
     @transaction.atomic
     def post(self, request, *args, **kwargs):

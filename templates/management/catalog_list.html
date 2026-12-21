@@ -97,6 +97,7 @@
         {% endif %}
         {% if pode_redefinir %}
           <p class="form-text">O educador entrará com a senha padrão do evento e deverá criar uma nova senha no primeiro acesso.</p>
+          <p id="reset-senha-padrao" class="mb-0" hidden><strong>Senha padrão do evento:</strong> <span id="reset-senha-valor"></span></p>
         {% else %}
           <p>Nenhum evento tem senha configurada. Preencha “Senha padrão do evento” na edição da atividade.</p>
           {% if perms.core.change_atividade %}<a href="{% url 'atividade_list' %}">Gerenciar atividades</a>{% endif %}
@@ -110,10 +111,19 @@
   </div>
 </div>
 <script src="{% static 'js/catalog_form.js' %}?v=20261211-eventos"></script>
+{{ senhas_eventos|json_script:"reset-senhas-eventos" }}
 <script>
+  const senhasEventos = JSON.parse(document.getElementById("reset-senhas-eventos").textContent);
   document.getElementById('reset-evento')?.addEventListener('change', function () {
     const submit = this.form.querySelector('[type="submit"]');
     if (submit) submit.disabled = !this.value;
+    const senha = document.getElementById('reset-senha-padrao');
+    if (senha) {
+      senha.hidden = !this.value;
+      document.getElementById('reset-senha-valor').textContent = this.value
+        ? (senhasEventos[this.value] || 'Senha indisponível para visualização. Atualize a senha na edição do evento.')
+        : '';
+    }
   });
   document.getElementById('reset-educador').addEventListener('show.bs.modal', function (event) {
     const form = this.querySelector('form');

@@ -44,6 +44,25 @@ class Atividade(models.Model):
     titulo = models.CharField("título", max_length=180)
     senha_padrao_evento = models.CharField(max_length=128, blank=True, editable=False)
 
+    senha_padrao_evento_criptografada = models.TextField(blank=True, editable=False)
+
+    def definir_senha_padrao(self, senha):
+        from django.contrib.auth.hashers import make_password
+        from core.services.senha_evento import criptografar_senha
+
+        self.senha_padrao_evento = make_password(senha)
+        self.senha_padrao_evento_criptografada = criptografar_senha(senha)
+
+    @property
+    def senha_padrao_evento_visivel(self):
+        from django.contrib.auth.hashers import check_password
+        from core.services.senha_evento import descriptografar_senha
+
+        senha = descriptografar_senha(self.senha_padrao_evento_criptografada)
+        if senha and check_password(senha, self.senha_padrao_evento):
+            return senha
+        return ""
+
     @classmethod
     def eventos_para_redefinicao(cls):
         return cls.objects.filter(tipo=cls.Tipo.EVENTO)
