@@ -118,6 +118,18 @@ class Atividade(models.Model):
         ordering = ("data_inicio", "titulo")
         permissions = (("view_relatorios", "Pode consultar relatórios"),)
 
+    def save(self, *args, **kwargs):
+        from core.services.imagens_atividade import CONFIGURACOES_IMAGENS, otimizar_imagem_atividade
+
+        update_fields = kwargs.get("update_fields")
+        for campo in CONFIGURACOES_IMAGENS:
+            if update_fields is not None and campo not in update_fields:
+                continue
+            arquivo = getattr(self, campo)
+            if arquivo and not arquivo._committed:
+                setattr(self, campo, otimizar_imagem_atividade(arquivo, campo))
+        return super().save(*args, **kwargs)
+
     def __str__(self):
         return self.titulo
 

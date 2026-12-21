@@ -86,12 +86,24 @@ class ProgramacaoSalaMultipleChoiceField(forms.ModelMultipleChoiceField):
 
 class AtividadeForm(BootstrapFormMixin, forms.ModelForm):
     """Formulário administrativo para configurar uma atividade e seus prazos."""
+    LIMITES_ARQUIVO_MB = {"imagem": 2, "logo": 1, "arquivo_programacao": 10}
+    CAMPOS_ARQUIVO = tuple(LIMITES_ARQUIVO_MB)
+
     senha_padrao_evento = forms.CharField(
         label="Senha padrão do evento", required=False, strip=False, max_length=128,
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
         validators=[validate_password],
         help_text="Senha temporária para redefinir o acesso dos educadores. Use pelo menos 8 caracteres.",
     )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        for campo in self.CAMPOS_ARQUIVO:
+            arquivo = self.files.get(self.add_prefix(campo))
+            limite = self.LIMITES_ARQUIVO_MB[campo]
+            if arquivo and arquivo.size > limite * 1024 * 1024:
+                self.add_error(campo, f"O arquivo deve ter no máximo {limite} MB.")
+        return cleaned_data
 
     def save(self, commit=True):
         senha = self.cleaned_data.get("senha_padrao_evento")
@@ -130,6 +142,10 @@ class AtividadeForm(BootstrapFormMixin, forms.ModelForm):
             self.fields["senha_padrao_evento"].help_text = "Senha configurada. Deixe em branco para mantê-la."
         for campo in ("imagem", "logo"):
             self.fields[campo].widget.template_name = "core/widgets/imagem_atividade.html"
+        for campo in self.CAMPOS_ARQUIVO:
+            field = self.fields[campo]
+            limite = f"Tamanho máximo para envio: {self.LIMITES_ARQUIVO_MB[campo]} MB por arquivo."
+            field.help_text = f"{field.help_text} {limite}".strip()
         self.fields["data_fim"].label = "Termino do evento"
         self.fields["endereco"].help_text = "Informe o nome do local ou o endereço como texto."
         self.fields["local"].help_text = "Cole o link do local do evento no Google Maps."
